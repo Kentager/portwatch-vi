@@ -96,7 +96,8 @@
 .ov-lead-k .ic { color: var(--muted); }
 .ov-leader a.ov-lead-build { padding: 1px 4px; border: 0; border-radius: 4px; }
 .ov-leader a.ov-lead-build:hover { text-decoration: underline; }
-.ov-lead-build img { width: 20px; height: 20px; border-radius: 4px; }
+.ov-lead-build .ov-lead-avatar { width: 20px; height: 20px; border-radius: 4px; font-size: 10px; }
+.avatar-initials { display: grid; place-items: center; background: var(--soft-2); color: var(--ink-2); font-weight: 700; }
 .ov-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; width: auto; }
 .ov-stat { min-width: 0; padding: 0; background: none; }
 .ov-stat b { font-size: 18px; font-weight: 700; }
@@ -104,9 +105,9 @@
 .overview-chart-title { margin: 0; color: var(--lab-ink); font-size: 13px; font-weight: 600; }
 .mega { margin-top: 0; }
 .mega-markers { height: 72px; }
-.marker img, .marker .mk-fallback { box-shadow: none; }
+.marker .mk-avatar { width: 32px; height: 32px; border: 3px solid var(--surface); border-radius: 50%; box-shadow: none; font-size: 12px; object-fit: cover; }
 .mega-markers .mk-name { transform: translateX(-50%); }
-.marker.is-leader img, .marker.is-leader .mk-fallback { box-shadow: 0 0 0 1px var(--lab-accent); }
+.marker.is-leader .mk-avatar { box-shadow: 0 0 0 1px var(--lab-accent); }
 .mega-track { height: 10px; }
 .bar-fill::after, .mega-fill::after { display: none; }
 .mega-labels { min-height: 34px; margin-top: 6px; }

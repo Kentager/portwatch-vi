@@ -75,8 +75,7 @@ export const statsError = (msg) => `<p class="bs-error">${esc(t('bs.error'))} <s
 
 // ---------- the view ----------
 
-// Draws the stats into `box`. opts: { mode, name, avatar, score, scoreMode, labUrl }. The mode picked in the
-// snapshot drives the sections under it; charts are drawn at the width they have and redrawn when it changes.
+// The mode picked in the snapshot or toolbar drives the sections under it.
 export function renderStats(box, data, opts = {}) {
   if (data.published) {
     box.innerHTML = `<div class="bs-top">${snapshot({ data, opts })}</div>`;
@@ -86,7 +85,18 @@ export function renderStats(box, data, opts = {}) {
   const mode = has(opts.mode) ? opts.mode : has('on') && data.modes.on.reports >= (data.modes.off?.reports || 0) ? 'on' : 'off';
   const state = { data, opts, mode };
   box._bs = state;
-  box.innerHTML = `<div class="bs-top">${snapshot(state)}${rtCompare(data)}</div><div class="bs-detail"></div>`;
+  box.innerHTML = opts.detailsOnly
+    ? `<div class="bs-full">
+      <div class="bs-toolbar">
+        <p>${esc(t('bs.archived'))} · ${esc(statsDay(data.at))}</p>
+        <div class="bs-modes" role="group" aria-label="${esc(t('race.rtLabel'))}">
+          ${['off', 'on'].map((m) => `<button class="bs-mode-toggle${m === mode ? ' is-on' : ''}" type="button" data-bs-mode="${m}" aria-pressed="${m === mode}"${has(m) ? '' : ' disabled'}>${modePill(m)}</button>`).join('')}
+        </div>
+      </div>
+      ${rtCompare(data)}
+      <div class="bs-detail"></div>
+    </div>`
+    : `<div class="bs-top">${snapshot(state)}${rtCompare(data)}</div><div class="bs-detail"></div>`;
   drawDetail(box);
   if (!box._bsWired) {
     box._bsWired = true;
@@ -94,7 +104,11 @@ export function renderStats(box, data, opts = {}) {
       const b = ev.target.closest('[data-bs-mode]');
       if (!b || !box._bs || b.dataset.bsMode === box._bs.mode) return;
       box._bs.mode = b.dataset.bsMode;
-      box.querySelectorAll('[data-bs-mode]').forEach((x) => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-checked', String(on)); });
+      const selected = box._bs.opts.detailsOnly ? 'aria-pressed' : 'aria-checked';
+      box.querySelectorAll('[data-bs-mode]').forEach((x) => {
+        x.classList.toggle('is-on', x === b);
+        x.setAttribute(selected, String(x === b));
+      });
       drawDetail(box);
     });
     let w = 0;
@@ -103,6 +117,11 @@ export function renderStats(box, data, opts = {}) {
       if (box._bs && now && Math.abs(now - w) > 24) { w = now; drawCharts(box); }
     }).observe(box);
   }
+}
+
+function statsDay(value) {
+  const day = new Date(value);
+  return Number.isFinite(day.getTime()) ? day.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 }
 
 // RT off and RT on side by side: frame rate, memory use, crashes and testers, the better figure of
@@ -129,8 +148,7 @@ function snapshot({ data, opts, mode }) {
     { k: 'crash', icon: IC.crash, label: t('bs.rowCrashes'), val: (c) => (c.crash == null ? '–' : num(c.crash)) },
     { k: 'testers', icon: IC.people, label: t('bs.rowTesters'), val: (c) => num(c.testers, 0) },
   ];
-  const date = new Date(published ? data.at : data.at || Date.now());
-  const day = Number.isFinite(date.getTime()) ? date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const day = statsDay(published ? data.at : data.at || Date.now());
   const label = published ? 'bs.published' : data.archived ? 'bs.archived' : 'bs.days';
   const live = !published && !data.archived;
   const name = opts.name || data.build?.name || '';
@@ -142,7 +160,7 @@ function snapshot({ data, opts, mode }) {
   }).join('');
   return `<div class="bs-snap">
     <div class="bs-snap-head">
-      ${opts.avatar ? `<img class="bs-avatar" src="${esc(opts.avatar)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="bs-avatar" aria-hidden="true">${esc(name.slice(0, 2))}</span>`}
+      ${opts.avatar ? `<img class="bs-avatar" src="${esc(opts.avatar)}" alt="" loading="lazy" data-avatar-initials="${esc(name.slice(0, 2))}">` : `<span class="bs-avatar" aria-hidden="true">${esc(name.slice(0, 2))}</span>`}
       <div class="bs-snap-title"><b>${esc(name)}</b><span${live ? ` title="${esc(t('bs.daysTip'))}"` : ''}>${live ? '<i class="bs-pulse" aria-hidden="true"></i>' : ''}${esc(t(label))}${day ? `<span class="vsep" aria-hidden="true"></span>${esc(day)}` : ''}</span></div>
       ${Number.isFinite(opts.score) ? `<div class="bs-snap-score"><b>${num(opts.score)}<small>%</small></b>${opts.scoreMode ? modePill(opts.scoreMode) : ''}</div>` : ''}
     </div>

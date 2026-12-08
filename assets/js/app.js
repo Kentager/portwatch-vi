@@ -1,6 +1,6 @@
 import { MILESTONES } from './scoring.js';
 import { LADDER, LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_MARKS, labGpus, labSystems, labSystemMark, labRunsOn, LAB_GPU_MIN_REPORTS } from './lab-engine.js';
-import { publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-5';
+import { publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-6';
 import { getLiveViewers, trackView } from './backend.js';
 import { readHardwareSamples, matchesHardware, summarizeSamples } from './hardware-samples.js';
 import { initI18n, t, tr, tn, locale } from './i18n.js';
@@ -20,10 +20,15 @@ const repoHost = (repo) => (HOST_REPO_RE.test(repo || '') ? repo.split('/')[0].t
 const hostName = (host) => (host === 'github.com' ? 'GitHub' : host.replace(/\.[^.]+$/, '').replace(/^./, (c) => c.toUpperCase()));
 const owner = (repo) => (HOST_REPO_RE.test(repo || '') ? repo.split('/')[1] : (repo || '').split('/')[0]);
 // Forgejo and Gitea hosts (Codefloe, Codeberg) also serve a user's avatar at /<owner>.png.
-const avatar = (repo) => (REPO_RE.test(repo || '') ? `https://github.com/${encodeURIComponent(owner(repo))}.png?size=88`
+const avatar = (repo) => (REPO_RE.test(repo || '') ? `https://avatars.githubusercontent.com/${encodeURIComponent(owner(repo))}?size=88`
   : HOST_REPO_RE.test(repo || '') ? `https://${repoHost(repo)}/${encodeURIComponent(owner(repo))}.png` : '');
 // Efforts with no public code have `repo: null`. They may give a local `avatar` image.
 const effortAvatar = (e) => (/^assets\/img\/[\w/.-]+$/.test(e.avatar || '') ? e.avatar : avatar(e.repo));
+function avatarBadge(src, name, cls) {
+  const initials = esc(name.slice(0, 2));
+  return src ? `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" data-avatar-initials="${initials}">`
+    : `<span class="${cls} avatar-initials" aria-hidden="true">${initials}</span>`;
+}
 const safeHttp = (u) => (/^https:\/\//.test(u || '') ? u : '#');
 const pct = (v) => `${Math.round(v * 10) / 10}`;
 
@@ -228,7 +233,7 @@ function renderOverall(c) {
     const src = labAvatar(top);
     const reached = top.lab.reached === 'groundwork' ? t('ov.stillGroundwork') : t('ov.reached', { label: msLabel(top.lab.reached) });
     $('#ov-leader').innerHTML = `<span class="ov-lead-k">${UI.crown}${esc(t('ov.leaderLabel'))}</span>
-      <a class="ov-lead-build" href="#lab-${esc(labHash(top))}"${labUrl(top) ? ` title="${esc(t('ov.byOwner', { owner: owner(top.repo) }))}"` : ''}>${src ? `<img src="${esc(src)}" alt="" loading="lazy" data-hide-on-error>` : ''}<b>${esc(top.name)}</b></a>
+      <a class="ov-lead-build" href="#lab-${esc(labHash(top))}"${labUrl(top) ? ` title="${esc(t('ov.byOwner', { owner: owner(top.repo) }))}"` : ''}>${avatarBadge(src, top.name, 'ov-lead-avatar')}<b>${esc(top.name)}</b></a>
       ${rtPill(top.rt)}
       ${top.lab.reached && top.lab.reached !== 'groundwork' ? `<span class="step-chip" title="${esc(reached)}">${UI.check}${esc(msLabel(top.lab.reached))}</span>` : ''}`;
   } else $('#ov-leader').textContent = t('lab.empty');
@@ -295,7 +300,7 @@ function drawMarkers(builds, leader) {
     items.map((it, i) => {
       const b = it.b;
       const src = labAvatar(b);
-      const face = src ? `<img src="${esc(src)}" alt="" loading="lazy" data-fallback="${esc(b.name.slice(0, 2))}">` : `<span class="mk-fallback">${esc(b.name.slice(0, 2))}</span>`;
+      const face = avatarBadge(src, b.name, 'mk-avatar');
       const tip = [msLabel(b.lab.reached), labRt(b), tn('lab.testers', b.testers)].filter(Boolean).join(' | ');
       return `<a class="marker ${b === leader ? 'is-leader' : ''}" href="#lab-${esc(labHash(b))}" style="left:${it.a}px;bottom:${H - avatarY - 32}px;--i:${i}"
                 data-tip-title="${esc(b.name)} | ${pct(b.lab.score)}%" data-tip="${esc(tip)}">
@@ -376,7 +381,7 @@ function teamCard(tm) {
   return `
   <details class="team card" id="team-${esc(tm.id)}">
     <summary class="team-head">
-      ${src ? `<img class="team-avatar" src="${esc(src)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="team-avatar" aria-hidden="true">${esc(tm.name.slice(0, 2))}</span>`}
+      ${avatarBadge(src, tm.name, 'team-avatar')}
       <span class="team-title">
         <span class="kicker">${esc(t('team.kicker'))}</span>
         <span class="team-name">${esc(tm.name)}${tm.access ? `<span class="team-private"><span class="pb-lock" aria-hidden="true"></span>${esc(t('effort.privateBadge'))}</span>` : ''}</span>
@@ -559,7 +564,7 @@ async function showStats(card, view) {
       const data = (await loadFullStats())[id];
       if (!card.isConnected || openStats.get(id) !== view) return;
       if (!data) throw new Error(t('bs.noArchive'));
-      renderStats(box, { ...data, archived: true }, opts);
+      renderStats(box, { ...data, archived: true }, { ...opts, detailsOnly: true });
     } else if (build.rows) {
       box.innerHTML = sampleTable(build.rows);
     } else {
@@ -594,7 +599,7 @@ function labNuked(list) {
       const mode = L.rt ? t(L.rt === 'on' ? 'lab.rtOn' : 'lab.rtOff') : '';
       return `<li id="nuked-${esc(n.lab || n.effort || '')}">
         <span class="ln-mark" title="${esc(causeTip)}">${ICON.nuke}</span>
-        ${src ? `<img class="e-avatar" src="${esc(src)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="pb-avatar" aria-hidden="true">${esc(n.name.slice(0, 2))}</span>`}
+        ${avatarBadge(src, n.name, 'e-avatar')}
         <span class="ln-name"><b>${esc(n.name)}</b>${REPO_RE.test(n.repo || '') ? `<small>${esc(n.repo)}</small>` : ''}</span>
         ${scored ? `<span class="ln-score" title="${esc(t('nuked.lastTip', { mode, n: L.testers ?? 0 }))}"><b>${pct(L.score)}<span>%</span></b><small>${esc(t('nuked.last'))}</small></span>` : ''}
         <span class="ln-tags">
@@ -654,7 +659,7 @@ function labCard(b, rank) {
     <div class="e-rank">${rank}</div>
     <div class="e-main">
       <div class="e-top">
-        ${src ? `<img class="e-avatar" src="${esc(src)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="pb-avatar" aria-hidden="true">${esc(b.name.slice(0, 2))}</span>`}
+        ${avatarBadge(src, b.name, 'e-avatar')}
         <div class="e-title">
           <h3>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(b.name)}</a>` : esc(b.name)}</h3>
           ${url ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
@@ -787,20 +792,6 @@ function bindControls() {
     if (ev.target.closest('[data-bs-retry]')) showStats(card, view);
   });
 
-  // Avatar fallbacks without inline handlers.
-  document.addEventListener('error', (ev) => {
-    const img = ev.target;
-    if (!(img instanceof HTMLImageElement)) return;
-    if (img.dataset.fallback != null) {
-      const span = document.createElement('span');
-      span.className = 'mk-fallback';
-      span.textContent = img.dataset.fallback;
-      img.replaceWith(span);
-    } else if (img.hasAttribute('data-hide-on-error')) {
-      img.style.visibility = 'hidden';
-    }
-  }, true);
-
   const tip = $('#tooltip');
   document.addEventListener('pointerover', (ev) => {
     const el = ev.target.closest('[data-tip]');
@@ -843,6 +834,15 @@ function animateNumber(node, to) {
   };
   requestAnimationFrame(step);
 }
+
+document.addEventListener('error', ({ target: img }) => {
+  if (!(img instanceof HTMLImageElement) || img.dataset.avatarInitials == null) return;
+  const badge = document.createElement('span');
+  badge.className = `${img.className} avatar-initials`;
+  badge.textContent = img.dataset.avatarInitials;
+  badge.setAttribute('aria-hidden', 'true');
+  img.replaceWith(badge);
+}, true);
 
 main().catch((err) => {
   console.error(err);

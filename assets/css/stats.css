@@ -102,6 +102,14 @@
 .bs-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 26px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .bs-early { padding: 2px 9px; border-radius: 999px; background: rgba(232, 151, 12, .14); color: var(--fg-gold, #8a5b00); font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 .bs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 36px; margin-top: 16px; }
+.bs-toolbar, .bs-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bs-toolbar { margin-bottom: 14px; }
+.bs-toolbar p { margin: 0 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.bs-mode-toggle { padding: 3px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.bs-mode-toggle .rt-pill { box-shadow: none; }
+.bs-mode-toggle.is-on { border-color: var(--bs-accent); }
+.bs-mode-toggle:disabled { opacity: .45; cursor: default; }
+.bs-full .bs-grid { grid-template-columns: minmax(0, 1fr); }
 .bs-wide { grid-column: 1 / -1; }
 .bs-rt { padding: 4px 0 0; }
 
