@@ -1,5 +1,5 @@
 // Builds the crawlable parts of the site at deploy time from data/tracker.json: one page per news
-// article, a news archive, an RSS feed, the sitemap and the IndexNow key file.
+// article, an RSS feed, the sitemap and the IndexNow key file.
 // Pure functions with no Node or DOM APIs, so the same code can be checked in a browser;
 // scripts/build-site.mjs does the file I/O in GitHub Actions.
 
@@ -72,6 +72,7 @@ function shell({ title, description, canonical, ogType = 'website', image, image
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/home.css?v=3">
   <script src="../assets/js/theme.js"></script>${head}
 </head>
 <body class="page-news">
@@ -81,10 +82,9 @@ function shell({ title, description, canonical, ogType = 'website', image, image
         ${BRAND}
         <span>PortWatch<b>VI</b></span>
       </a>
-      <nav class="nav-links" aria-label="Sections">
-        <a href="../#race">Race</a>
-        <a href="./" class="is-current">News</a>
-        <a href="../#method">Scoring</a>
+      <nav class="nav-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
+        <a href="../#race" data-i18n="nav.hardware">Benchmarks and rankings</a>
+        <a href="./" aria-current="true" data-i18n="nav.newsScoring">News and scoring</a>
       </nav>
     </div>
   </header>
@@ -106,7 +106,9 @@ ${main}
     </div>
   </footer>
   <script type="module">
+    import { initI18n } from '../assets/js/i18n.js';
     import { trackView } from '../assets/js/backend.js';
+    initI18n();
     trackView(${JSON.stringify(track)});
   </script>
 </body>
@@ -204,42 +206,6 @@ ${more.length ? `    <section class="more-news" aria-labelledby="more-title">
   });
 }
 
-function archivePage(news) {
-  const url = `${SITE_URL}news/`;
-  const description = 'Every PortWatch VI story about the leaked GTA VI build and PC ports: takedowns, legal news, scams and real port milestones, with links to the original reporting.';
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: 'PortWatch VI news',
-    description,
-    url,
-    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
-    mainEntity: { '@type': 'ItemList', itemListElement: news.map((n, i) => ({ '@type': 'ListItem', position: i + 1, url: articleUrl(n) })) },
-  };
-  const main = `    <nav class="crumbs" aria-label="Breadcrumb"><a href="../">PortWatch VI</a><span aria-hidden="true">/</span><span>News</span></nav>
-    <div class="section-head">
-      <div>
-        <p class="kicker">What's happening</p>
-        <h1 class="page-title">GTA VI on PC: the news</h1>
-        <p class="sub">The moves that matter around the leak: takedowns, confirmed leaks, legal news and scams. Short summaries in our own words, with links to the original reporting.</p>
-      </div>
-      <a class="more-link" href="feed.xml">RSS feed</a>
-    </div>
-    <div class="archive">${news.map((n) => card(n, false)).join('') || '\n      <p class="empty">No stories yet.</p>'}
-    </div>`;
-  return shell({
-    title: `GTA VI on PC news: leaks, takedowns and port progress · ${SITE_NAME}`,
-    description,
-    canonical: url,
-    image: SOCIAL_IMAGE,
-    imageIsSocial: true,
-    head: `
-  <script type="application/ld+json">${jsonLd(ld)}</script>`,
-    main,
-    track: '/news',
-  });
-}
-
 function rssFeed(news, updated) {
   const items = news.slice(0, 30).map((n) => {
     const link = articleUrl(n);
@@ -285,11 +251,9 @@ export function buildSite(data) {
   const entries = [
     { loc: SITE_URL, lastmod: updated || undefined },
     { loc: `${SITE_URL}news/`, lastmod: news[0]?.date },
-    { loc: `${SITE_URL}fps/` }, // the fps estimator (fps/index.html, a static page; its data is live)
     ...news.map((n) => ({ loc: articleUrl(n), lastmod: isDay(n.updatedAt) ? n.updatedAt : n.date })),
   ];
   const files = {
-    'news/index.html': archivePage(news),
     'news/feed.xml': rssFeed(news, updated),
     'sitemap.xml': sitemap(entries),
     [`${INDEXNOW_KEY}.txt`]: INDEXNOW_KEY,

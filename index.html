@@ -33,9 +33,9 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/stats.css">
-  <link rel="stylesheet" href="assets/css/home.css?v=2">
+  <link rel="stylesheet" href="assets/css/home.css?v=3">
   <script src="assets/js/theme.js"></script>
-  <script type="module" src="assets/js/app.js?v=home-3"></script>
+  <script type="module" src="assets/js/app.js?v=home-4"></script>
 </head>
 <body>
   <a class="skip" href="#race" data-i18n="skip">Skip to the leaderboard</a>
@@ -51,11 +51,8 @@
         <span>PortWatch<b>VI</b></span>
       </a>
       <nav class="nav-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
-        <a href="#race" data-i18n="race.kicker">Leaderboard</a>
-        <a href="#news" data-i18n="nav.news">News</a>
-        <a href="#method" data-i18n="nav.scoring">Scoring</a>
-        <a class="nav-fps" href="fps/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 17a8 8 0 1 1 15 0"/><path d="m12 13 3.5-4"/><circle cx="12" cy="13" r="1.3"/></svg><span data-i18n="nav.fps">FPS estimator</span></a>
-        <a class="nav-lab" href="lab/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3h5M10.5 3v6.1L5 18.2A1.9 1.9 0 0 0 6.6 21h10.8a1.9 1.9 0 0 0 1.6-2.8L13.5 9.1V3"/><path d="M7.6 14.5h8.8"/><circle cx="10.4" cy="17.4" r=".9"/><circle cx="13.8" cy="16.6" r=".6"/></svg><span data-i18n="nav.lab">Lab</span></a>
+        <a href="#race" aria-current="page" data-i18n="nav.hardware">Benchmarks and rankings</a>
+        <a href="news/" data-i18n="nav.newsScoring">News and scoring</a>
       </nav>
       <span class="nav-updated" id="nav-updated" data-i18n="common.loading">Loading…</span>
     </div>
@@ -64,8 +61,8 @@
   <main id="top">
     <section class="wrap section" id="race" aria-labelledby="race-title">
       <header class="race-heading">
-        <h1 id="race-title" data-i18n="race.kicker">Leaderboard</h1>
-        <p data-i18n="race.sub">Builds tested by the PortWatch Lab community, best score first.</p>
+        <h1 id="race-title" data-i18n="nav.hardware">Benchmarks and rankings</h1>
+        <p data-i18n="hardware.intro">Compare community scores and filter real test results by hardware.</p>
       </header>
 
       <section class="overall-wrap" aria-labelledby="ov-title">
@@ -101,15 +98,18 @@
           <button class="chip" type="button" data-rt="on" aria-pressed="false" data-i18n="race.rtOn">RT on</button>
           <button class="chip" type="button" data-rt="off" aria-pressed="false" data-i18n="race.rtOff">RT off</button>
         </div>
-        <!-- "Runs on": builds whose testers show they run on this card brand and/or system (labRunsOn in lab-engine.js).
-             One brand and one system at most; a second click clears one. Remembered on this browser (bindControls in app.js). -->
-        <div class="chips runs-on" id="runs-on" role="group" aria-label="Runs on" data-i18n-attr="aria-label:race.runsOn">
-          <span class="runs-on-label" data-i18n="race.runsOn">Runs on</span>
+        <div class="chips runs-on" id="runs-on" role="group" aria-label="Platform" data-i18n-attr="aria-label:hardware.platform">
+          <span class="runs-on-label" data-i18n="hardware.platform">Platform</span>
           <button class="chip" type="button" data-gpu="AMD" aria-pressed="false">AMD</button>
           <button class="chip" type="button" data-gpu="NVIDIA" aria-pressed="false">NVIDIA</button>
           <span class="runs-on-sep" aria-hidden="true"></span>
           <button class="chip" type="button" data-os="Windows" aria-pressed="false">Windows</button>
           <button class="chip" type="button" data-os="Linux" aria-pressed="false">Linux</button>
+        </div>
+        <div class="hardware-controls" id="hardware-filters" role="group" aria-label="Hardware filters" data-i18n-attr="aria-label:hardware.filters">
+          <label for="hardware-card"><span data-i18n="hardware.card">Graphics card</span><select id="hardware-card" disabled></select></label>
+          <label for="hardware-cpu"><span data-i18n="hardware.cpu">Processor</span><select id="hardware-cpu" disabled></select></label>
+          <label for="hardware-ram"><span data-i18n="hardware.ram">RAM</span><select id="hardware-ram" disabled></select></label>
         </div>
         <label class="sort"><span data-i18n="race.sort">Sort</span>
           <select id="sort">
@@ -119,49 +119,12 @@
           </select>
         </label>
       </div>
+      <div class="sample-toolbar">
+        <p id="sample-status" role="status"></p>
+        <button type="button" class="runs-on-clear" id="hardware-clear" data-i18n="hardware.clear" hidden>Clear filters</button>
+      </div>
       <ol class="race" id="race-list"></ol>
       <div class="team-bars" id="team-bars" hidden></div>
-    </section>
-
-    <section class="wrap section changes-section" id="changes" aria-labelledby="changes-title">
-      <div class="changes-card card">
-        <h2 class="mini-title" id="changes-title" data-i18n="changes.title">What changed</h2>
-        <ol class="changes" id="changes-list"></ol>
-      </div>
-    </section>
-
-    <section class="wrap section" id="news" aria-labelledby="news-title">
-      <div class="section-head">
-        <div>
-          <h2 id="news-title" data-i18n="news.title">News</h2>
-          <p class="sub" data-i18n="news.sub">The moves that matter around the leak: takedowns, confirmed leaks, legal news and scams. Short summaries in our own words, with links to the original reporting.</p>
-        </div>
-        <a class="more-link" href="news/" data-i18n="news.all">All news</a>
-      </div>
-      <div class="news" id="news-list"></div>
-    </section>
-
-    <dialog class="reader" id="reader" aria-labelledby="reader-title">
-      <button class="reader-close" id="reader-close" aria-label="Close article" data-i18n-attr="aria-label:news.close">×</button>
-      <div id="reader-body"></div>
-    </dialog>
-
-    <section class="wrap section" id="method" aria-labelledby="method-title">
-      <div class="section-head">
-        <div>
-          <h2 id="method-title" data-i18n="method.title">How the progress bar works</h2>
-          <p class="sub" data-i18n="method.sub">One scale for every project, in two parts. Getting in is a ladder to 50%: groundwork fills the first 10%, then each step needs the one before it, up to Playable. Playing well fills the rest: how far you can play, how right it looks, how fast it runs and how long it keeps running. 100% is the whole game, finished.</p>
-        </div>
-      </div>
-      <div class="method">
-        <ol class="ladder-explain" id="ladder-explain"></ol>
-        <div class="card gw-explain">
-          <h3 data-i18n="method.gwTitle">Groundwork, weighted</h3>
-          <ul id="gw-explain"></ul>
-          <p class="fine" data-i18n="method.fine1">Partial steps, such as a menu that renders but is broken, count half. The four tracks only count once a build is Playable: you can't judge how well a game plays before you can play it.</p>
-          <p class="fine" data-i18n="method.fine2">Maintain a project and think it's mis-scored? Open an issue with a link to your evidence.</p>
-        </div>
-      </div>
     </section>
   </main>
 

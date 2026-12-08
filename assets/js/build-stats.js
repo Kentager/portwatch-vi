@@ -67,7 +67,7 @@ export function publishedBuildStats(community, id) {
     }];
   }));
 
-  return { build, modes, at: Date.parse(community.updated), publishedUrl: `https://portwatch-vi.xyz/lab/#stats/${encodeURIComponent(id)}` };
+  return { build, modes, at: Date.parse(community.updated), published: true };
 }
 
 export const statsSkeleton = () => `<div class="bs-skel" aria-busy="true" aria-label="${esc(t('bs.loading'))}"><i></i><i></i><i></i></div>`;
@@ -78,9 +78,8 @@ export const statsError = (msg) => `<p class="bs-error">${esc(t('bs.error'))} <s
 // Draws the stats into `box`. opts: { mode, name, avatar, score, scoreMode, labUrl }. The mode picked in the
 // snapshot drives the sections under it; charts are drawn at the width they have and redrawn when it changes.
 export function renderStats(box, data, opts = {}) {
-  if (data.publishedUrl) {
-    box.innerHTML = `<div class="bs-top">${snapshot({ data, opts })}</div>
-      <p class="bs-sub"><a href="${esc(data.publishedUrl)}" target="_blank" rel="noopener">${esc(t('bs.fullLab'))}</a></p>`;
+  if (data.published) {
+    box.innerHTML = `<div class="bs-top">${snapshot({ data, opts })}</div>`;
     return;
   }
   const has = (m) => data.modes?.[m]?.reports > 0;
@@ -109,7 +108,7 @@ export function renderStats(box, data, opts = {}) {
 // RT off and RT on side by side: frame rate, memory use, crashes and testers, the better figure of
 // each row picked out. Each column is a button that shows that mode's details below.
 function snapshot({ data, opts, mode }) {
-  const published = Boolean(data.publishedUrl);
+  const published = Boolean(data.published);
   const cols = ['off', 'on'].map((m) => {
     const s = data.modes[m];
     return { m, s, fps: s.fps?.median ?? null, vram: s.vram?.median ?? null, ram: s.ram?.median ?? null, crash: s.crashes?.perHour ?? null, testers: s.testers };

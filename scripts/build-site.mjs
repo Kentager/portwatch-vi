@@ -1,6 +1,6 @@
 // Deploy-time build, run by .github/workflows/pages.yml after the site files are copied:
 //   node scripts/build-site.mjs _site
-// Writes the article pages, news archive, RSS feed, sitemap and IndexNow key into the site folder.
+// Writes the article pages, RSS feed, sitemap and IndexNow key into the site folder.
 // It also compares the new sitemap with the one that's live now and, if any URL is new or changed,
 // writes indexnow.json (outside the site folder) for the workflow to send once the deploy is live.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';

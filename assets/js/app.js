@@ -1,8 +1,8 @@
-import { MILESTONES, GROUNDWORK, TRACKS, scoreEffort } from './scoring.js';
-import { LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_MARKS, labGpus, labSystems, labSystemMark, labRunsOn, LAB_GPU_MIN_REPORTS } from './lab-engine.js';
-import { fetchBuildStats, publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-3';
+import { MILESTONES } from './scoring.js';
+import { LADDER, LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_MARKS, labGpus, labSystems, labSystemMark, labRunsOn, LAB_GPU_MIN_REPORTS } from './lab-engine.js';
+import { fetchBuildStats, publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-4';
 import { getLiveViewers, trackView } from './backend.js';
-import { coverHtml, articlePath, newsTime, byNewest, noticesHtml } from './news-shared.js';
+import { readHardwareSamples, matchesHardware, summarizeSamples } from './hardware-samples.js';
 import { initI18n, t, tr, tn, locale } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -30,13 +30,6 @@ const pct = (v) => `${Math.round(v * 10) / 10}`;
 // Names from scoring.js, in the page's language when a translation exists.
 const msLabel = (key) => tr(`ms.${key}.label`, MILESTONES.find((m) => m.key === key)?.label || key);
 const msDesc = (m) => tr(`ms.${m.key}.desc`, m.desc);
-const gwLabel = (g) => tr(`gw.${g.key}.label`, g.label);
-const gwDesc = (g) => tr(`gw.${g.key}.desc`, g.desc);
-const catLabel = (cat) => tr(`cat.${cat}`, cat);
-const trackLabel = (tk) => tr(`track.${tk.key}.label`, tk.label);
-const trackDesc = (tk) => tr(`track.${tk.key}.desc`, tk.desc);
-const stepLabel = (key, step) => tr(`track.${key}.step.${step.v}`, step.label);
-
 function ago(iso) {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return '';
@@ -67,7 +60,10 @@ const savedRunsOn = (() => {
     return { gpu: RUNS_ON.gpu.includes(s.gpu) ? s.gpu : '', os: RUNS_ON.os.includes(s.os) ? s.os : '' };
   } catch { return { gpu: '', os: '' }; }
 })();
-const state = { data: null, community: null, lab: [], sort: 'score', rt: '', ...savedRunsOn };
+const state = {
+  data: null, community: null, lab: [], samples: null, matched: new Map(),
+  sort: 'score', rt: '', card: '', cpu: '', ram: '', ...savedRunsOn,
+};
 
 async function main() {
   // Keep the existing pinned-data request even with the pinned panel removed from the homepage.
@@ -77,25 +73,26 @@ async function main() {
   // bar and the race. If the file can't be read, both show "collecting data" and the rest of the page carries on.
   const community = fetch(`data/community.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  // Translations load alongside the data; initI18n never throws and falls back to English.
-  const [res, c] = await Promise.all([
+  const samples = fetch('data/hardware-samples.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => data && readHardwareSamples(data)).catch(() => null);
+  const [res, c, sampleData] = await Promise.all([
     fetch(`data/tracker.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' }),
     community,
+    samples,
     initI18n(),
   ]);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   state.data = data;
   state.community = c;
-  for (const e of data.efforts) Object.assign(e, { _s: scoreEffort(e) });
+  state.samples = sampleData;
   state.lab = labBuilds(c);
 
   renderMeta(data);
   renderOverall(c);
   renderTeamBars(data.teamBars || []);
-  renderChanges(data.changes || []);
   renderRace();
-  renderNews(data.news || []);
-  renderMethod();
   bindControls();
   observeBars();
   trackView('/').then(watchViewers); // afterwards, so this visitor is in the count
@@ -174,7 +171,7 @@ function modeView(b, mode) {
     gta: { fps: m.fps, render: m.render }, lab: { score: m.score, reached: playable ? 'playable' : null, playable },
   };
 }
-const byLabScore = (a, b) => b.lab.score - a.lab.score || b.testers - a.testers;
+const byLabScore = (a, b) => (b.lab.score ?? -1) - (a.lab.score ?? -1) || b.testers - a.testers;
 // The race in one mode ('' = each build in its better mode that counts, modeCounts), best score first. Each
 // build's `entry` is the build as community.json has it, for the per-mode counts.
 function labViews(mode = '') {
@@ -253,12 +250,11 @@ function renderOverall(c) {
     // Between Playable and Complete there's no single next step: the three tracks fill it side by side.
     `<p class="mega-zone" data-tip="${esc(t('labTrack.zoneTip'))}" data-tip-title="${esc(t('labTrack.zoneTitle'))}">${LAB_TRACK_KEYS.map((k) => `<span>${PART_ICON[k]}${esc(t(`labTrack.${k}`))}</span>`).join(SEP)}</p>`;
   $('#mega-fill').dataset.width = score;
-  // The testing rule as two chips, then the way in for anyone who wants to test.
+  // The standard settings used for the test reports.
   $('#ov-foot').innerHTML = `
     <span class="rule-chip" title="${esc(t('lab.rule'))}">${UI.screen}${esc(t('lab.ruleRes'))}</span>
     <span class="rule-chip" title="${esc(t('lab.rule'))}">${UI.noFg}${esc(t('lab.ruleFg'))}</span>
-    <span id="watching" title="${esc(t('hero.watchingTitle'))}" hidden></span>
-    <span class="lab-links"><a class="lab-cta" href="lab/">${esc(t('lab.join'))} <span aria-hidden="true">→</span></a></span>`;
+    <span id="watching" title="${esc(t('hero.watchingTitle'))}" hidden></span>`;
 
   const chart = $('#overview-chart');
   const draw = () => {
@@ -396,54 +392,121 @@ function teamCard(tm) {
   </details>`;
 }
 
-/* ---------- Changes ---------- */
-function renderChanges(changes) {
-  const list = $('#changes-list');
-  const items = [...changes].reverse().slice(0, 12);
-  if (!items.length) { $('#changes').hidden = true; return; }
-  const cls = { up: 'ck-up', down: 'ck-down', flag: 'ck-flag', new: 'ck-new', removed: 'ck-down', claim: 'ck-flag' };
-  list.innerHTML = items.map((c) => `<li><span class="ck ${cls[c.kind] || ''}"></span><time>${esc(new Date(`${c.date}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))}</time><span>${esc(c.text)}</span></li>`).join('');
-}
-
 /* ---------- Graphics-card tags ---------- */
 // The brands a build runs on (labGpus), each in its brand's colour. "Mac" means a Mac's own graphics.
 const GPU_CLASS = { AMD: 'tag-amd', NVIDIA: 'tag-nvidia', Intel: 'tag-intel', Mac: 'tag-mac' };
 
-/* ---------- Race ----------
-   The builds open for testing in PortWatch Lab, ranked by their community-tested score, as on the Lab's own
-   cards. The ray-tracing chips show each build in its better mode, or only with RT on or off. Builds whose mode
-   doesn't count yet (LAB_MIN_TESTERS testers and every part measured: modeCounts) are listed on the Lab page only
-   (owner, 2026-12-06). Build names and repos come from Lab nominations (untrusted), so they're escaped and their
-   links are nofollow. */
-const LAB_SORTS = {
-  score: byLabScore,
-  testers: (a, b) => b.testers - a.testers || byLabScore(a, b),
-  fps: (a, b) => (b.gta?.fps ?? -1) - (a.gta?.fps ?? -1) || byLabScore(a, b),
-};
+/* ---------- Race ---------- */
+const hardwareFields = ['card', 'cpu', 'ram'];
+const modesShown = () => state.rt ? [state.rt] : LAB_MODES;
+const activeHardware = () => Boolean(state.rt || state.gpu || state.os || hardwareFields.some((key) => state[key]));
+const sampleNumber = (n) => Number.isFinite(n) ? n.toLocaleString(locale(), { maximumFractionDigits: 1 }) : '–';
 
-// The main page's race shows the first 10 cards in the picked sort (owner, 2026-12-03); the Lab page lists them all.
-const RACE_MAX = 10;
+function renderHardwareOptions(projects) {
+  const rows = projects.flatMap((project) => modesShown().flatMap((mode) => project.modes[mode]));
+  for (const key of hardwareFields) {
+    const select = $(`#hardware-${key}`);
+    const values = new Set(rows.filter((row) => matchesHardware(row, state, key)).map((row) => row[key]).filter(Boolean).map(String));
+    if (state[key]) values.add(state[key]);
+    select.replaceChildren(new Option(t('hardware.any'), ''), ...[...values]
+      .sort((a, b) => a.localeCompare(b, locale(), { numeric: true }))
+      .map((value) => new Option(key === 'ram' ? `${value} GB` : value, value)));
+    select.value = state[key];
+    select.disabled = !state.samples;
+  }
+}
+
+function matchedBuilds(projects) {
+  const builds = new Map(state.lab.map((build) => [build.id, build]));
+  const emptyScore = { score: null };
+  const matched = [];
+  for (const project of projects) {
+    const entry = builds.get(project.id);
+    const candidates = [];
+    for (const mode of modesShown()) {
+      const rows = project.modes[mode].filter((row) => matchesHardware(row, state));
+      if (!rows.length) continue;
+      const view = entry && modeView(entry, mode);
+      const sample = summarizeSamples(rows);
+      const lab = view && modeCounts(entry, mode) ? view.lab : emptyScore;
+      const effort = entry?.effort || state.data.efforts.find((e) => e.id === project.id);
+      candidates.push({
+        ...entry, ...view, entry, effort, repo: entry?.repo || effort?.repo,
+        id: project.id, name: view?.name || project.name,
+        rt: mode, lab, rows, sample, testers: sample.count,
+      });
+    }
+    // Best mode uses the published score first. If neither mode is ranked, use the one with more matching reports.
+    const best = candidates.sort(byLabScore)[0];
+    if (best) matched.push(best);
+  }
+  return matched;
+}
 
 function renderRace() {
-  const { ranked } = labViews(state.rt);
-  // "Runs on": only builds whose labels say they run on the picked brand and system. Ranks stay the race's own.
-  const picked = [state.gpu, state.os].filter(Boolean);
-  const fits = (b) => picked.every((name) => labRunsOn(labEntry(b), b.id, name));
-  const list = ranked.filter(fits).sort(LAB_SORTS[state.sort] || byLabScore);
-  const empty = picked.length
-    ? `<li class="empty">${esc(t('race.emptyRunsOn', { what: picked.join(' + '), n: LAB_GPU_MIN_REPORTS }))} <button class="runs-on-clear" type="button" data-runs-on-clear>${esc(t('race.showAll'))}</button></li>`
-    : `<li class="empty">${esc(t('race.emptyMeasured', { n: LAB_MIN_TESTERS }))}</li>`;
-  const more = list.length > RACE_MAX
-    ? `<li class="race-more"><a class="lab-btn" href="lab/#builds">${esc(t('race.more', { n: list.length }))}</a></li>` : '';
-  $('#race-list').innerHTML = (list.slice(0, RACE_MAX).map((v) => labCard(v, ranked.indexOf(v) + 1)).join('') || empty) + more +
-    labNuked(state.data.nukedBuilds || []);
-  // A card whose stats were open before a re-sort or a filter change opens again, at once.
+  const filtering = activeHardware();
+  const useSamples = Boolean(state.samples && filtering);
+  const retired = new Set((state.data.nukedBuilds || []).map((build) => build.lab));
+  const inactive = new Set(Object.entries(state.community?.builds || {})
+    .filter(([, build]) => (build.status ?? 'testing') !== 'testing').map(([id]) => id));
+  const projects = (state.samples?.projects || []).filter(({ id }) => !retired.has(id) && !inactive.has(id));
+  renderHardwareOptions(projects);
+
+  const fallbackFilters = [state.gpu, state.os].filter(Boolean);
+  const list = useSamples ? matchedBuilds(projects)
+    : labViews(state.rt).ranked.filter((build) => fallbackFilters.every((name) => labRunsOn(labEntry(build), build.id, name)));
+  const fps = (build) => (useSamples ? build.sample.median : build.gta?.fps) ?? -1;
+  const sorts = {
+    score: byLabScore,
+    testers: (a, b) => b.testers - a.testers || byLabScore(a, b),
+    fps: (a, b) => fps(b) - fps(a) || byLabScore(a, b),
+  };
+  list.sort(sorts[state.sort]);
+  state.matched = new Map(useSamples ? list.map((build) => [build.id, build.rows]) : []);
+  $('#hardware-clear').hidden = !filtering;
+  $('#sort [value="testers"]').textContent = t(useSamples ? 'hardware.records' : 'race.sortTesters');
+  const source = state.samples ? t('hardware.source', {
+    days: state.samples.days, date: new Date(state.samples.at).toLocaleDateString(locale()),
+  }) : t('hardware.unavailable');
+  const result = useSamples ? t('hardware.result', {
+    builds: sampleNumber(list.length), n: sampleNumber(list.reduce((sum, build) => sum + build.sample.count, 0)),
+  }) : '';
+  $('#sample-status').textContent = [result, source].filter(Boolean).join(' · ');
+  const empty = t(filtering ? 'hardware.empty' : 'race.emptyMeasured', { n: LAB_MIN_TESTERS });
+  $('#race-list').innerHTML = (list.map((build, index) => labCard(build, index + 1)).join('') || `<li class="empty">${esc(empty)}</li>`) +
+    (filtering ? '' : labNuked(state.data.nukedBuilds || []));
+  // A card whose stats were open before a re-sort or a filter change opens again with the new sample rows.
   for (const id of openStats) {
     const card = $(`#race-list [data-build="${CSS.escape(id)}"]`);
     if (card) toggleStats(card, true, false);
     else openStats.delete(id);
   }
   observeBars();
+}
+
+function sampleSummary({ sample }) {
+  const fps = sampleNumber(sample.median);
+  const range = sample.fpsCount > 1 ? t('hardware.range', { lo: sampleNumber(sample.min), hi: sampleNumber(sample.max), n: sampleNumber(sample.fpsCount) }) : '';
+  const share = (n) => `${sampleNumber(n)} / ${sampleNumber(sample.count)}`;
+  return `<dl class="sample-summary">
+    <div><dt>${esc(t('hardware.median'))}</dt><dd>${esc(fps)}${sample.fpsCount ? ' fps' : ''}</dd>${range ? `<small>${esc(range)}</small>` : ''}</div>
+    <div><dt>${esc(msLabel('playable'))}</dt><dd>${esc(share(sample.playable))}</dd></div>
+    <div><dt>${esc(t('hardware.ramOut'))}</dt><dd>${esc(share(sample.ramOut))}</dd></div>
+    <div><dt>${esc(t('hardware.vramOut'))}</dt><dd>${esc(share(sample.vramOut))}</dd></div>
+  </dl>`;
+}
+
+function sampleTable(rows) {
+  const cells = ['hardware.card', 'hardware.cpu', 'hardware.ram', 'hardware.platform', 'bs.colReached', 'labTrack.perf', 'hardware.low', 'hardware.memoryFlags'];
+  const step = (r) => LADDER[r.step] && r.step > 0 ? msLabel(LADDER[r.step]) : t('bs.noStart');
+  const memory = (r) => [r.ramOut && t('hardware.ramOut'), r.vramOut && t('hardware.vramOut')].filter(Boolean).join(' / ') || '–';
+  const values = rows.slice().sort((a, b) => (b.fps ?? -1) - (a.fps ?? -1));
+  return `<div class="sample-table" tabindex="0"><table>
+    <caption>${esc(t('hardware.details', { n: sampleNumber(rows.length) }))}</caption>
+    <thead><tr>${cells.map((k) => `<th scope="col">${esc(t(k))}</th>`).join('')}</tr></thead>
+    <tbody>${values.map((r) => `<tr>${[r.card, r.cpu, r.ram ? `${r.ram} GB` : null, r.os, step(r), sampleNumber(r.fps), sampleNumber(r.low), memory(r)]
+      .map((value) => `<td>${esc(value || '–')}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
 }
 
 /* ---------- Stats under a card ----------
@@ -472,6 +535,12 @@ function toggleStats(card, open, animate = true) {
   openStats.add(id);
   const box = wrap.querySelector('.bs');
   if (box.dataset.state === 'ready' || box.dataset.state === 'loading') return;
+  const rows = state.matched.get(id);
+  if (rows) {
+    box.dataset.state = 'ready';
+    box.innerHTML = sampleTable(rows);
+    return;
+  }
   box.dataset.state = 'loading';
   box.innerHTML = statsSkeleton();
   const v = labViews(state.rt).ranked.find((x) => x.id === id);
@@ -553,12 +622,15 @@ function labCard(b, rank) {
   const url = labUrl(b);
   const src = labAvatar(b);
   const ticks = MILESTONES.slice(1, -1).map((m) => `<i style="left:${labAt(m)}%"></i>`).join('');
-  const tags = rtPill(b.rt) + labRunsTags(b);
+  const tags = rtPill(b.rt) + (b.sample ? [
+    ...new Set(b.rows.map((row) => row.os).filter(Boolean)),
+    ...new Set(b.rows.map((row) => row.vendor).filter(Boolean)),
+  ].map((label) => `<span class="tag ${GPU_CLASS[label] || ''}">${esc(label)}</span>`).join('') : labRunsTags(b));
   const crash = b.crashesPerHour;
   const chips = [
-    `<span class="stat-chip" title="${esc(tn('lab.testers', b.testers))}">${UI.people}${esc(b.testers.toLocaleString(locale()))}</span>`,
-    b.short && b.gta.fps != null && `<span class="stat-chip" title="${esc(t('labTrack.perf'))}">${UI.gauge}${esc(t('labCard.fps', { n: b.gta.fps }))}</span>`,
-    !b.short && crash != null && `<span class="stat-chip crash-chip is-${crash < 0.5 ? 'ok' : crash < 1.5 ? 'warn' : 'bad'}" title="${esc(t('labCard.crashes', { n: crash }))}">${UI.crash}${esc(t('labCard.perHour', { n: crash }))}</span>`,
+    `<span class="stat-chip" title="${esc(b.sample ? t('hardware.records') : tn('lab.testers', b.testers))}">${UI.people}${esc(sampleNumber(b.testers))}${b.sample ? ` ${esc(t('hardware.records'))}` : ''}</span>`,
+    !b.sample && b.short && b.gta.fps != null && `<span class="stat-chip" title="${esc(t('labTrack.perf'))}">${UI.gauge}${esc(t('labCard.fps', { n: b.gta.fps }))}</span>`,
+    !b.sample && !b.short && crash != null && `<span class="stat-chip crash-chip is-${crash < 0.5 ? 'ok' : crash < 1.5 ? 'warn' : 'bad'}" title="${esc(t('labCard.crashes', { n: crash }))}">${UI.crash}${esc(t('labCard.perHour', { n: crash }))}</span>`,
   ].filter(Boolean).join('');
   return `
   <li class="effort lab-effort ${rank <= 3 ? 'is-top' : ''}" id="lab-${esc(b.id)}" data-build="${esc(b.id)}">
@@ -570,19 +642,18 @@ function labCard(b, rank) {
           <h3>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener nofollow">${esc(b.name)}</a>` : esc(b.name)}</h3>
           ${url ? `<p class="e-by">${esc(b.repo)}</p>` : ''}
         </div>
-        <div class="e-score"><b>${pct(L.score)}<span>%</span></b>${L.reached ? `<small>${esc(msLabel(L.reached))}</small>` : ''}</div>
+        <div class="e-score" title="${esc(t('hardware.communityScore'))}">${L.score != null ? `<b>${pct(L.score)}<span>%</span></b>` : `<small>${esc(t('hardware.unranked'))}</small>`}${L.reached ? `<small>${esc(msLabel(L.reached))}</small>` : ''}</div>
       </div>
       <div class="e-meta"><div class="tags">${tags}</div><div class="stat-chips">${chips}</div></div>
-      <div class="bar" aria-label="${esc(t('effort.progressLabel', { name: b.name, n: pct(L.score) }))}">
+      ${L.score != null ? `<div class="bar" aria-label="${esc(t('effort.progressLabel', { name: b.name, n: pct(L.score) }))}">
         <div class="bar-track"><div class="bar-fill" data-width="${L.score}"></div><div class="bar-ticks">${ticks}</div></div>
-        ${b.short ? '' : `${labLadder(b)}${labTracks(b)}`}
-      </div>
+        ${b.short || b.sample ? '' : `${labLadder(b)}${labTracks(b)}`}
+      </div>` : ''}
+      ${b.sample ? sampleSummary(b) : ''}
       <div class="e-foot">
-        <a class="lab-btn is-primary" href="lab/#report/${esc(labHash(b))}">${esc(t('labCard.report'))}</a>
         <button class="lab-btn stats-btn" type="button" data-stats aria-expanded="false" aria-controls="bs-${esc(b.id)}">${UI.chart}<span class="sb-show">${esc(t('labCard.stats'))}</span><span class="sb-hide">${esc(t('bs.hide'))}</span>${UI.chev}</button>
-        <a class="lab-btn fps-btn" href="fps/#build=${esc(labHash(b))}${b.rt === 'on' || b.rt === 'off' ? `&amp;rt=${b.rt}` : ''}" title="${esc(t('labCard.estimateTip'))}">${UI.gauge}<span>${esc(t('labCard.estimate'))}</span></a>
         <span class="spacer"></span>
-        ${url ? `<a class="gh-link" href="${esc(url)}" target="_blank" rel="noopener nofollow">${repoHost(b.repo) === 'github.com' ? ICON.gh : ICON.code}${esc(hostName(repoHost(b.repo)))}</a>` : ''}
+        ${url ? `<a class="gh-link" href="${esc(url)}" target="_blank" rel="noopener nofollow">${repoHost(b.repo) === 'github.com' ? ICON.gh : ICON.code}${esc(t('hardware.repository', { host: hostName(repoHost(b.repo)) }))}</a>` : ''}
       </div>
     </div>
     <div class="bs-wrap" id="bs-${esc(b.id)}" inert><div class="bs-clip"><div class="bs" data-rt="${esc(b.rt || '')}"></div></div></div>
@@ -638,138 +709,68 @@ function labTracks(b) {
 const partSvg = (d) => `<svg class="lab-part-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
 const PART_ICON = Object.fromEntries(Object.entries(LAB_PART_MARKS).map(([k, d]) => [k, partSvg(d)]));
 
-/* ---------- News ---------- */
-const safeLink = (u) => (/^#[\w-]+$/.test(u || '') ? u : safeHttp(u));
-const fmtDay = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
-// A post's day and time in the reader's own time zone, or the day alone for older posts.
-const fmtWhen = (n) => {
-  const at = newsTime(n);
-  return at ? new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : fmtDay(n.date);
-};
-const whenTag = (n) => `<time datetime="${esc(newsTime(n) || n.date)}">${esc(fmtWhen(n))}</time>`;
-
-function storyMedia(n) {
-  const img = n.image && /^https:\/\//.test(n.image.url || '')
-    ? `<img src="${esc(n.image.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover="${esc(n.category)}">`
-    : coverHtml(n.category);
-  return `<div class="story-media">${img}<span class="story-cat">${esc(catLabel(n.category))}</span></div>`;
-}
-
-function renderNews(news) {
-  // Newest first, by publish time (or day, for older posts); ties keep their order in the data.
-  const items = [...news].sort(byNewest);
-  if (!items.length) { $('#news').hidden = true; return; }
-  // Real links to each article's own page (built at deploy) so search engines can follow them;
-  // a plain click opens the article in the reader instead.
-  const card = (n, small) => `
-    <a class="story ${small ? 'is-small' : ''}" href="${esc(articlePath(n) || '#news')}" data-story="${esc(n.id)}">
-      ${storyMedia(n)}
-      <div class="story-body">
-        ${whenTag(n)}
-        <h3>${esc(n.title)}</h3>
-        <p>${esc(n.dek)}</p>
-        ${!small && n.image?.credit ? `<span class="story-credit">${esc(t('news.image'))} ${esc(n.image.credit)}</span>` : ''}
-      </div>
-    </a>`;
-  $('#news-list').innerHTML = card(items[0], false) + `<div class="news-list">${items.slice(1, 7).map((n) => card(n, true)).join('')}</div>`;
-  const heads = (state.data.headlines || []).slice(0, 10);
-  if (heads.length) {
-    $('#news-list').insertAdjacentHTML('afterend', `
-      <div class="headlines card">
-        <h3 class="mini-title">${esc(t('news.headlines'))} <span class="w-muted">${esc(t('news.headlinesNote'))}</span></h3>
-        <ul>${heads.map((h) => `<li><a href="${esc(safeHttp(h.link))}" target="_blank" rel="noopener noreferrer">${esc(h.title)}</a><span>${esc(h.outlet)}${SEP}${esc(ago(h.date))}</span></li>`).join('')}</ul>
-      </div>`);
-  }
-
-  const dlg = $('#reader');
-  $('#news-list').addEventListener('click', (ev) => {
-    const btn = ev.target.closest('[data-story]');
-    if (!btn) return;
-    if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return; // new tab/window: let the link work
-    const n = items.find((x) => x.id === btn.dataset.story);
-    if (!n) return;
-    ev.preventDefault();
-    const page = articlePath(n);
-    $('#reader-body').innerHTML = `
-      ${storyMedia(n)}
-      <div class="reader-inner">
-        <p class="meta">${esc(catLabel(n.category))}${SEP}${whenTag(n)}</p>
-        <h2 id="reader-title">${esc(n.title)}</h2>
-        <p class="dek">${esc(n.dek)}</p>
-        <div class="article">${(n.body || []).map((p, i) => `<p>${esc(p)}</p>${i === 0 ? noticesHtml(n) : ''}`).join('')}</div>
-        <div class="sources">
-          <h4>${esc(t(n.by === 'announcement' ? 'news.links' : 'news.sources'))}</h4>
-          <ul>${(n.sources || []).map((s) => `<li><a href="${esc(safeLink(s.url))}" ${s.url?.startsWith('#') ? '' : 'target="_blank" rel="noopener"'}>${esc(s.outlet)}: ${esc(s.title)}</a></li>`).join('')}</ul>
-          <p class="fine">${n.image?.credit ? `${esc(t('news.image'))} <a href="${esc(safeHttp(n.image.link || n.image.url))}" target="_blank" rel="noopener">${esc(n.image.credit)}</a>. ` : ''}${esc(n.by === 'claude' ? t('news.byClaude') : n.by === 'report' ? t('news.byReport') : n.by === 'announcement' ? t('news.byAnnouncement') : t('news.byPortWatch'))}${page ? ` <a href="${esc(page)}">${esc(t('news.link'))}</a>` : ''}</p>
-        </div>
-      </div>`;
-    dlg.showModal();
-    dlg.scrollTop = 0;
-  });
-  $('#reader-close').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); });
-  $('#reader-body').addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#"]')) dlg.close(); });
-}
-
-/* ---------- Safety ---------- */
-/* ---------- Method ---------- */
-function renderMethod() {
-  const gwShare = MILESTONES[1].at;
-  const playAt = MILESTONES.find((m) => m.key === 'playable').at;
-  const span = MILESTONES[MILESTONES.length - 1].at - playAt;
-  $('#ladder-explain').innerHTML = MILESTONES.filter((m) => m.key !== 'complete').map((m, i) => `
-    <li><span class="le-at">${i === 0 ? `0–${gwShare}` : m.at}</span><div><h4>${esc(msLabel(m.key))}</h4><p>${esc(msDesc(m))}</p></div></li>`).join('') +
-    `<li class="le-tracks"><span class="le-at">${playAt}–100</span><div><h4>${esc(t('method.tracksTitle'))}</h4><p>${esc(t('method.tracksSub'))}</p>
-      <ul>${TRACKS.map((tk) => `<li><b>${esc(trackLabel(tk))}<span>${esc(t('method.pts', { n: Math.round(tk.weight * span * 10) / 10 }))}</span></b>${esc(trackDesc(tk))}${
-        tk.steps ? `<small>${tk.steps.map((s) => esc(stepLabel(tk.key, s))).join(' → ')}</small>` : ''}</li>`).join('')}</ul></div></li>`;
-  $('#gw-explain').innerHTML = GROUNDWORK.map((g) => `<li><b>${esc(gwLabel(g))}<span>${esc(t('method.pts', { n: Math.round(g.weight * gwShare * 10) / 10 }))}</span></b>${esc(gwDesc(g))}</li>`).join('');
-}
-
 /* ---------- Interaction ---------- */
 function bindControls() {
   $('#sort').addEventListener('change', (ev) => { state.sort = ev.target.value; renderRace(); });
-  $$('#rt-chips [data-rt]').forEach((btn) => btn.addEventListener('click', () => {
-    state.rt = btn.dataset.rt;
-    $$('#rt-chips [data-rt]').forEach((x) => { x.classList.toggle('is-on', x === btn); x.setAttribute('aria-pressed', String(x === btn)); });
-    renderRace();
-  }));
-
-  // "Runs on": a click picks that brand or system, a second click clears it; "Show all" (an empty race) clears both.
+  const rtButtons = $$('#rt-chips [data-rt]');
   const runsOnButtons = $$('#runs-on [data-gpu], #runs-on [data-os]');
-  const setRunsOn = (gpu, os, render = true) => {
-    Object.assign(state, { gpu, os });
-    try { localStorage.setItem(RUNS_ON_KEY, JSON.stringify({ gpu, os })); } catch { /* private mode: not remembered */ }
-    runsOnButtons.forEach((btn) => {
-      const on = btn.dataset.gpu ? state.gpu === btn.dataset.gpu : state.os === btn.dataset.os;
+  const syncButtons = () => {
+    for (const btn of [...rtButtons, ...runsOnButtons]) {
+      const on = btn.dataset.rt != null ? btn.dataset.rt === state.rt
+        : btn.dataset.gpu ? btn.dataset.gpu === state.gpu : btn.dataset.os === state.os;
       btn.classList.toggle('is-on', on);
       btn.setAttribute('aria-pressed', String(on));
-    });
-    if (render) renderRace();
+    }
   };
+  const applyFilters = () => {
+    try { localStorage.setItem(RUNS_ON_KEY, JSON.stringify({ gpu: state.gpu, os: state.os })); } catch { /* private mode */ }
+    syncButtons();
+    renderRace();
+  };
+  rtButtons.forEach((btn) => btn.addEventListener('click', () => {
+    state.rt = btn.dataset.rt;
+    applyFilters();
+  }));
   runsOnButtons.forEach((btn) => {
-    const name = btn.dataset.gpu || btn.dataset.os;
-    btn.title = t(btn.dataset.gpu ? 'race.runsOnGpuTip' : name === 'Windows' ? 'race.runsOnWindowsTip' : 'race.runsOnOsTip', { v: name, n: LAB_GPU_MIN_REPORTS });
-    if (btn.dataset.os) btn.insertAdjacentHTML('afterbegin', labSystemMark(name));
-    btn.addEventListener('click', () => (btn.dataset.gpu
-      ? setRunsOn(state.gpu === name ? '' : name, state.os)
-      : setRunsOn(state.gpu, state.os === name ? '' : name)));
+    const field = btn.dataset.gpu ? 'gpu' : 'os';
+    const name = btn.dataset[field];
+    if (field === 'os') btn.insertAdjacentHTML('afterbegin', labSystemMark(name));
+    btn.addEventListener('click', () => {
+      state[field] = state[field] === name ? '' : name;
+      if (field === 'gpu') state.card = '';
+      applyFilters();
+    });
   });
+  for (const key of hardwareFields) {
+    $(`#hardware-${key}`).addEventListener('change', (ev) => {
+      state[key] = ev.target.value;
+      applyFilters();
+    });
+  }
+  const clearFilters = () => {
+    Object.assign(state, { gpu: '', os: '', rt: '', card: '', cpu: '', ram: '' });
+    applyFilters();
+  };
+  $('#hardware-clear').addEventListener('click', () => {
+    clearFilters();
+    rtButtons[0].focus();
+  });
+  $('#overall').addEventListener('click', (ev) => {
+    const link = ev.target.closest('a[href^="#lab-"]');
+    if (link && !$(link.hash)) clearFilters();
+  });
+  syncButtons();
   $('#race-list').addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-runs-on-clear]')) setRunsOn('', '');
     const card = ev.target.closest('[data-build]');
     if (card && ev.target.closest('[data-stats]')) toggleStats(card);
     if (card && ev.target.closest('[data-bs-retry]')) { card.querySelector('.bs').dataset.state = ''; toggleStats(card, true, false); }
   });
-  setRunsOn(state.gpu, state.os, false); // the race was drawn with the remembered pick already
 
   // Avatar fallbacks without inline handlers.
   document.addEventListener('error', (ev) => {
     const img = ev.target;
     if (!(img instanceof HTMLImageElement)) return;
-    if (img.dataset.cover != null) {
-      img.insertAdjacentHTML('afterend', coverHtml(img.dataset.cover));
-      img.remove();
-    } else if (img.dataset.fallback != null) {
+    if (img.dataset.fallback != null) {
       const span = document.createElement('span');
       span.className = 'mk-fallback';
       span.textContent = img.dataset.fallback;

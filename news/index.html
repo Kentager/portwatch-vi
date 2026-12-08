@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="nav.newsScoring">News and scoring</title>
+  <meta name="description" content="PortWatch VI news, headlines and how community scores are calculated.">
+  <link rel="canonical" href="https://portwatch-vi.xyz/news/">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="PortWatch VI news" href="feed.xml">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/home.css?v=3">
+  <script src="../assets/js/theme.js"></script>
+  <script type="module" src="../assets/js/news-page.js"></script>
+</head>
+<body>
+  <a class="skip" href="#news" data-i18n="news.title">News</a>
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../" aria-label="PortWatch VI home" data-i18n-attr="aria-label:nav.home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5cff"/><stop offset=".55" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
+          <circle cx="16" cy="16" r="12" fill="none" stroke="#eceef3" stroke-width="5"/>
+          <circle cx="16" cy="16" r="12" fill="none" stroke="url(#bm)" stroke-width="5" stroke-linecap="round" stroke-dasharray="52 76" transform="rotate(-90 16 16)"/>
+        </svg>
+        <span>PortWatch<b>VI</b></span>
+      </a>
+      <nav class="nav-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
+        <a href="../#race" data-i18n="nav.hardware">Benchmarks and rankings</a>
+        <a href="./" aria-current="page" data-i18n="nav.newsScoring">News and scoring</a>
+      </nav>
+      <span class="nav-updated" id="nav-updated" data-i18n="common.loading">Loading…</span>
+    </div>
+  </header>
+  <main>
+    <header class="wrap news-heading race-heading">
+      <h1 data-i18n="nav.newsScoring">News and scoring</h1>
+      <nav class="page-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
+        <a href="#news" data-i18n="news.title">News</a>
+        <a href="#headlines" data-i18n="news.headlines">Headlines</a>
+        <a href="#method" data-i18n="scoring.title">Scoring method</a>
+      </nav>
+    </header>
+
+    <section class="wrap section" id="news" aria-labelledby="news-title">
+      <div class="section-head">
+        <h2 id="news-title" data-i18n="news.title">News</h2>
+      </div>
+      <div class="news" id="news-list"></div>
+    </section>
+    <section class="wrap section" id="headlines" aria-labelledby="headlines-title">
+      <div class="section-head">
+        <h2 id="headlines-title" data-i18n="news.headlines">Headlines</h2>
+      </div>
+      <div class="headlines card"><ul id="headlines-list"></ul></div>
+    </section>
+
+    <section class="wrap section" id="method" aria-labelledby="method-title">
+      <div class="section-head">
+        <h2 id="method-title" data-i18n="scoring.title">Scoring method</h2>
+      </div>
+      <div class="overall card scoring-card" id="scoring-card"></div>
+    </section>
+
+    <section class="wrap section changes-section" id="changes" aria-labelledby="changes-title">
+      <div class="changes-card card">
+        <h2 class="mini-title" id="changes-title" data-i18n="changes.title">What changed</h2>
+        <ol class="changes" id="changes-list"></ol>
+      </div>
+    </section>
+
+    <dialog class="reader" id="reader" aria-labelledby="reader-title">
+      <button class="reader-close" id="reader-close" aria-label="Close article" data-i18n-attr="aria-label:news.close">×</button>
+      <div id="reader-body"></div>
+    </dialog>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="brand brand-sm" href="../"><span>PortWatch<b>VI</b></span></a>
+        <p data-i18n="footer.disclaimer">Fan-made tracker. Not affiliated with or endorsed by Rockstar Games, Take-Two or Microsoft. Grand Theft Auto and related marks belong to their owners. No leaked game files, keys or executables are hosted or linked here.</p>
+      </div>
+      <div class="footer-meta">
+        <p><span data-i18n="footer.data">Data:</span> <a href="../data/tracker.json">tracker.json</a><span data-i18n="footer.dataTail">, refreshed every 3 hours by the scout.</span></p>
+        <p id="scout-status">&nbsp;</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
