@@ -136,6 +136,8 @@
   "bs.error": "Não foi possível carregar as estatísticas.",
   "bs.retry": "Tentar de novo",
   "bs.days": "Últimos 30 dias",
+  "bs.published": "Resumo publicado do Laboratório",
+  "bs.fullLab": "Ver as estatísticas completas no PortWatch Lab",
   "bs.daysTip": "Ao vivo: o que os testadores relataram nos últimos 30 dias, atualizado a cada 5 minutos. A nota do cartão é o número a citar.",
   "bs.rowFps": "Taxa de quadros",
   "bs.rowMemory": "Memória",

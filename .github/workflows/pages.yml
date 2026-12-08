@@ -50,7 +50,7 @@ jobs:
         run: |
           v="${GITHUB_SHA::8}"
           find _site -name '*.html' -exec sed -i -E "s#(assets/(css|js)/[A-Za-z0-9_-]+\.(css|js))(\?v=[A-Za-z0-9_-]+)?([\"'])#\1?v=$v\5#g" {} +
-          sed -i -E "s#(from '\./[A-Za-z0-9_-]+\.js)'#\1?v=$v'#g" _site/assets/js/*.js
+          sed -i -E "s#(from '\./[A-Za-z0-9_-]+\.js)(\?v=[A-Za-z0-9_-]+)?'#\1?v=$v'#g" _site/assets/js/*.js
           echo "Stamped ?v=$v into $(grep -rl "?v=$v" _site | wc -l) files"
 
       - uses: actions/configure-pages@v6

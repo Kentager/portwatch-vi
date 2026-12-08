@@ -1,8 +1,8 @@
-// Refreshes data/deals.json, the Instant Gaming prices the sponsored placements show (renderSponsor in
-// assets/js/app.js). Run every few hours by .github/workflows/deals.yml and by tools/update-deals.ps1 on the
+// Refreshes data/deals.json with Instant Gaming prices. Run every few hours by
+// .github/workflows/deals.yml and by tools/update-deals.ps1 on the
 // owner's PC: node scripts/update-deals.mjs
 //
-// The products are the `path:` entries in app.js, so adding a product there is enough. Their prices come first from
+// Prices for the products below come first from
 // Instant Gaming's partner catalog feed (readFeed: one request, euros, stock included). The feed answers only some
 // addresses, so wherever it can't be read, as on GitHub's runners, each missing product's own page is read instead
 // (readPage). A price counts only when it is in euros and the product is in stock. A product that can't be read either
@@ -14,7 +14,6 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const ROOT = new URL('../', import.meta.url);
 const OUT = new URL('data/deals.json', ROOT);
-const SPONSOR = new URL('assets/js/app.js', ROOT);
 const STORE = 'https://www.instant-gaming.com/en/';
 const FEED = 'https://www.instant-gaming.com/en/exportCatalog/json/';
 const FEED_UA = 'IG-ExportCatalog-Fetcher'; // the user agent Instant Gaming asks feed readers to send
@@ -28,11 +27,14 @@ const CURRENCY = 'EUR';
 // In GitHub Actions, warnings and errors become annotations, which show on the run's page without signing in.
 const say = (level, msg) => (process.env.GITHUB_ACTIONS ? console.log(`::${level}::${msg}`) : console[level === 'error' ? 'error' : 'warn'](msg));
 
-const src = await readFile(SPONSOR, 'utf8');
-const paths = [...new Set([...src.matchAll(/path: '(\d+-buy-[^']+)'/g)].map((m) => m[1]))];
-if (!paths.length) throw new Error('No products found in assets/js/app.js');
-const ref = src.match(/const IG_REF = '([\w-]+)'/)?.[1];
-if (!ref) throw new Error('No affiliate code (IG_REF) found in assets/js/app.js');
+const ref = 'gamer-053645e';
+const paths = [
+  '15505-buy-grand-theft-auto-vi-xbox-series-x-s-microsoft-store/',
+  '15506-buy-grand-theft-auto-vi-playstation-5-playstation-store/',
+  '23073-buy-grand-theft-auto-vi-ultimate-edition-xbox-series-x-s-microsoft-store/',
+  '4211-buy-grand-theft-auto-v-enhanced-pc-rockstar/',
+  '5653-buy-red-dead-redemption-2-ultimate-edition-ultimate-edition-pc-game-rockstar/',
+];
 
 let old = { prices: {} };
 try { old = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* first run */ }

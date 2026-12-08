@@ -1216,9 +1216,6 @@ a.story { text-decoration: none; }
 .fold .fold-hide, .fold[open] .fold-show { display: none; }
 .fold[open] .fold-hide { display: inline; }
 
-/* The footer's sponsor disclosure. The sponsored placements' own styles are SPONSOR_CSS in assets/js/app.js. */
-.footer-ig { font-size: 12.5px; color: var(--muted); }
-
 /* ---------- Main page for players (2026-12-06) ----------
    Figures as chips with icons, the wording in their tooltips; RT as a pill that stands out; the Stats button opens
    the build's stats (assets/css/stats.css) under its card. */

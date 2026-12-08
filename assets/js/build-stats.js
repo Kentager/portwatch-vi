@@ -48,6 +48,28 @@ export async function fetchBuildStats(id, base = '/api/lab/stats/') {
   return data;
 }
 
+// GitHub Pages cannot run the Lab API. The ranking already loads these per-mode figures from community.json.
+export function publishedBuildStats(community, id) {
+  const build = community?.builds?.[id];
+  if (!build) throw new Error(t('lab.empty'));
+
+  const modes = Object.fromEntries(['off', 'on'].map((mode) => {
+    const published = build.modes?.[mode];
+    const entry = mode === build.rt ? { ...build, ...published } : (published || {});
+    const gta = entry.gta || {};
+    return [mode, {
+      reports: entry.reports ?? entry.testers ?? 0,
+      testers: entry.testers,
+      fps: { median: gta.fps ?? entry.fps },
+      vram: { median: gta.vramGb, atLeast: entry.memoryAtLeast?.vram },
+      ram: { median: gta.ramGb, atLeast: entry.memoryAtLeast?.ram },
+      crashes: { perHour: entry.crashesPerHour },
+    }];
+  }));
+
+  return { build, modes, at: Date.parse(community.updated), publishedUrl: `https://portwatch-vi.xyz/lab/#stats/${encodeURIComponent(id)}` };
+}
+
 export const statsSkeleton = () => `<div class="bs-skel" aria-busy="true" aria-label="${esc(t('bs.loading'))}"><i></i><i></i><i></i></div>`;
 export const statsError = (msg) => `<p class="bs-error">${esc(t('bs.error'))} <small>${esc(msg)}</small> <button type="button" class="bs-retry" data-bs-retry>${esc(t('bs.retry'))}</button></p>`;
 
@@ -56,6 +78,11 @@ export const statsError = (msg) => `<p class="bs-error">${esc(t('bs.error'))} <s
 // Draws the stats into `box`. opts: { mode, name, avatar, score, scoreMode, labUrl }. The mode picked in the
 // snapshot drives the sections under it; charts are drawn at the width they have and redrawn when it changes.
 export function renderStats(box, data, opts = {}) {
+  if (data.publishedUrl) {
+    box.innerHTML = `<div class="bs-top">${snapshot({ data, opts })}</div>
+      <p class="bs-sub"><a href="${esc(data.publishedUrl)}" target="_blank" rel="noopener">${esc(t('bs.fullLab'))}</a></p>`;
+    return;
+  }
   const has = (m) => data.modes?.[m]?.reports > 0;
   const mode = has(opts.mode) ? opts.mode : has('on') && data.modes.on.reports >= (data.modes.off?.reports || 0) ? 'on' : 'off';
   const state = { data, opts, mode };
@@ -82,12 +109,11 @@ export function renderStats(box, data, opts = {}) {
 // RT off and RT on side by side: frame rate, memory use, crashes and testers, the better figure of
 // each row picked out. Each column is a button that shows that mode's details below.
 function snapshot({ data, opts, mode }) {
-  const modes = ['off', 'on'];
-  const col = (m) => {
+  const published = Boolean(data.publishedUrl);
+  const cols = ['off', 'on'].map((m) => {
     const s = data.modes[m];
-    return { m, s, fps: s.fps?.n ? s.fps.median : null, vram: s.vram?.median ?? null, ram: s.ram?.median ?? null, crash: s.crashes?.perHour ?? null, testers: s.testers };
-  };
-  const cols = modes.map(col);
+    return { m, s, fps: s.fps?.median ?? null, vram: s.vram?.median ?? null, ram: s.ram?.median ?? null, crash: s.crashes?.perHour ?? null, testers: s.testers };
+  });
   const both = cols.every((c) => c.s.reports > 0);
   const best = (key, higher) => {
     if (!both) return null;
@@ -95,28 +121,34 @@ function snapshot({ data, opts, mode }) {
     if (a == null || b == null || Math.abs(a - b) < (key === 'fps' ? 1 : key === 'vram' ? 0.5 : 0.1)) return null;
     return (higher ? a > b : a < b) ? 'off' : 'on';
   };
-  const win = { fps: best('fps', true), vram: best('vram', false), crash: best('crash', false) };
+  const win = { fps: best('fps', true), vram: cols.some(({ s }) => s.vram?.atLeast) ? null : best('vram', false), crash: best('crash', false) };
+  const memory = (entry, digits) => `${entry?.atLeast ? '≥' : ''}${num(entry?.median, digits)}`;
   const rows = [
     { k: 'fps', icon: IC.gauge, label: t('bs.rowFps'), val: (c) => (c.fps == null ? '–' : `${num(c.fps)}<small>fps</small>`) },
     { k: 'vram', icon: IC.chip, label: t('bs.rowMemory'), val: (c) => (c.vram == null && c.ram == null ? '–'
-      : `${c.vram == null ? `${num(c.ram)}<small>GB RAM</small>` : `${num(c.vram)}<small>GB</small>`}${c.vram != null && c.ram != null ? `<span class="bs-cell-sub">${esc(t('bs.ramSub', { n: num(c.ram, 0) }))}</span>` : ''}`) },
+      : `${c.vram == null ? `${memory(c.s.ram)}<small>GB RAM</small>` : `${memory(c.s.vram)}<small>GB</small>`}${c.vram != null && c.ram != null ? `<span class="bs-cell-sub">${esc(t('bs.ramSub', { n: memory(c.s.ram, 0) }))}</span>` : ''}`) },
     { k: 'crash', icon: IC.crash, label: t('bs.rowCrashes'), val: (c) => (c.crash == null ? '–' : num(c.crash)) },
     { k: 'testers', icon: IC.people, label: t('bs.rowTesters'), val: (c) => num(c.testers, 0) },
   ];
-  const day = new Date(data.at || Date.now()).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = new Date(published ? data.at : data.at || Date.now());
+  const day = Number.isFinite(date.getTime()) ? date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const label = published ? 'bs.published' : 'bs.days';
   const name = opts.name || data.build?.name || '';
+  const columns = cols.map((c) => {
+    const content = `<span class="bs-col-head">${modePill(c.m)}</span>
+      ${rows.map((r) => `<span class="bs-cell${win[r.k] === c.m ? ' is-best' : ''}" aria-label="${esc(r.label)}">${r.val(c)}</span>`).join('')}`;
+    if (published) return `<div class="bs-col bs-col-published">${content}</div>`;
+    return `<button type="button" class="bs-col${c.m === mode ? ' is-on' : ''}" role="radio" aria-checked="${c.m === mode}" data-bs-mode="${c.m}" ${c.s.reports ? '' : 'disabled'} title="${esc(t('bs.pick', { mode: modeName(c.m) }))}">${content}</button>`;
+  }).join('');
   return `<div class="bs-snap">
     <div class="bs-snap-head">
       ${opts.avatar ? `<img class="bs-avatar" src="${esc(opts.avatar)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="bs-avatar" aria-hidden="true">${esc(name.slice(0, 2))}</span>`}
-      <div class="bs-snap-title"><b>${esc(name)}</b><span title="${esc(t('bs.daysTip'))}"><i class="bs-pulse" aria-hidden="true"></i>${esc(t('bs.days'))}<span class="vsep" aria-hidden="true"></span>${esc(day)}</span></div>
+      <div class="bs-snap-title"><b>${esc(name)}</b><span${published ? '' : ` title="${esc(t('bs.daysTip'))}"`}>${published ? '' : '<i class="bs-pulse" aria-hidden="true"></i>'}${esc(t(label))}${day ? `<span class="vsep" aria-hidden="true"></span>${esc(day)}` : ''}</span></div>
       ${Number.isFinite(opts.score) ? `<div class="bs-snap-score"><b>${num(opts.score)}<small>%</small></b>${opts.scoreMode ? modePill(opts.scoreMode) : ''}</div>` : ''}
     </div>
-    <div class="bs-glance" role="radiogroup" aria-label="${esc(t('race.rtLabel'))}">
+    <div class="bs-glance" role="${published ? 'group' : 'radiogroup'}" aria-label="${esc(t('race.rtLabel'))}">
       <div class="bs-glance-labels" aria-hidden="true"><span></span>${rows.map((r) => `<span>${r.icon}${esc(r.label)}</span>`).join('')}</div>
-      ${cols.map((c) => `<button type="button" class="bs-col${c.m === mode ? ' is-on' : ''}" role="radio" aria-checked="${c.m === mode}" data-bs-mode="${c.m}" ${c.s.reports ? '' : 'disabled'} title="${esc(t('bs.pick', { mode: modeName(c.m) }))}">
-        <span class="bs-col-head">${modePill(c.m)}</span>
-        ${rows.map((r) => `<span class="bs-cell${win[r.k] === c.m ? ' is-best' : ''}" aria-label="${esc(r.label)}">${r.val(c)}</span>`).join('')}
-      </button>`).join('')}
+      ${columns}
     </div>
     <p class="bs-snap-foot">${MARK}<b>PortWatch<em>VI</em></b><span>portwatch-vi.xyz</span><span class="bs-snap-rule">${esc(t('lab.rule'))}</span></p>
   </div>`;

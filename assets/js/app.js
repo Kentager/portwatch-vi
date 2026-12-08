@@ -1,9 +1,9 @@
 import { MILESTONES, GROUNDWORK, TRACKS, scoreEffort } from './scoring.js';
 import { LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_MARKS, labGpus, labSystems, labSystemMark, labRunsOn, LAB_GPU_MIN_REPORTS } from './lab-engine.js';
-import { fetchBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js';
+import { fetchBuildStats, publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-3';
 import { getLiveViewers, trackView } from './backend.js';
 import { coverHtml, articlePath, newsTime, byNewest, noticesHtml } from './news-shared.js';
-import { initI18n, t, tr, tn, locale, getLang } from './i18n.js';
+import { initI18n, t, tr, tn, locale } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -67,124 +67,7 @@ const savedRunsOn = (() => {
     return { gpu: RUNS_ON.gpu.includes(s.gpu) ? s.gpu : '', os: RUNS_ON.os.includes(s.os) ? s.os : '' };
   } catch { return { gpu: '', os: '' }; }
 })();
-const state = { data: null, lab: [], sort: 'score', rt: '', ...savedRunsOn };
-
-// ---------- Sponsored placements: Instant Gaming ----------
-// The deals below the news use affiliate links and carry a sponsorship label.
-// Prices come from data/deals.json, which scripts/update-deals.mjs refreshes every few hours
-// (.github/workflows/deals.yml); that script reads the products from the `path:` entries below. Each price shows only
-// for PRICE_TTL_MS after it was checked, then that product falls back to "Get the key", so the page never shows a
-// stale price. Never put an API key or other secret here or in deals.json.
-const IG = 'https://www.instant-gaming.com';
-const IG_REF = 'gamer-053645e'; // affiliate code (?igr=)
-// Instant Gaming's store for each site language. It redirects the English product slugs and keeps ?igr=.
-const IG_STORE = { en: 'en', 'pt-BR': 'br', es: 'es' };
-const PRICE_TTL_MS = 24 * 3600e3;
-const PRICE_WAIT_MS = 4000; // past this, the placements render without prices instead of waiting on deals.json
-const IG_CDN = 'https://gaming-cdn.com/images/products';
-
-const IG_PRODUCTS = {
-  xbox: { path: '15505-buy-grand-theft-auto-vi-xbox-series-x-s-microsoft-store/', name: 'Grand Theft Auto VI', plat: 'Xbox Series X|S',
-    img: `${IG_CDN}/15505/380x218/grand-theft-auto-vi-xbox-series-x-s-microsoft-store-cover.jpg` },
-  ps5: { path: '15506-buy-grand-theft-auto-vi-playstation-5-playstation-store/', name: 'Grand Theft Auto VI', plat: 'PlayStation 5',
-    img: `${IG_CDN}/15506/380x218/grand-theft-auto-vi-playstation-5-playstation-store-cover.jpg` },
-  ultimate: { path: '23073-buy-grand-theft-auto-vi-ultimate-edition-xbox-series-x-s-microsoft-store/', name: 'GTA VI Ultimate Edition', plat: 'Xbox Series X|S',
-    img: `${IG_CDN}/23073/380x218/grand-theft-auto-vi-ultimate-edition-xbox-series-x-s-microsoft-store-cover.jpg` },
-  gtav: { path: '4211-buy-grand-theft-auto-v-enhanced-pc-rockstar/', name: 'GTA V Enhanced', plat: 'PC | Rockstar',
-    img: `${IG_CDN}/4211/380x218/grand-theft-auto-v-enhanced-pc-rockstar-cover.jpg` },
-  rdr2: { path: '5653-buy-red-dead-redemption-2-ultimate-edition-ultimate-edition-pc-game-rockstar/', name: 'RDR2 Ultimate Edition', plat: 'PC | Rockstar',
-    img: `${IG_CDN}/5653/380x218/red-dead-redemption-2-ultimate-edition-ultimate-edition-pc-game-rockstar-cover.jpg` },
-};
-
-// The prices start loading with the page: { [Instant Gaming product id]: { price, off } }, fresh ones only.
-const igPrices = fetch(`data/deals.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache', signal: AbortSignal.timeout?.(PRICE_WAIT_MS) })
-  .then((r) => (r.ok ? r.json() : null))
-  .then((d) => Object.fromEntries(Object.entries(d?.prices || {})
-    .filter(([, p]) => Date.now() - Date.parse(p.checked) < PRICE_TTL_MS && Number(p.price) > 0)))
-  .catch(() => ({}));
-
-// This page load's class name for `key`: a letter from b to z, then six random letters or digits.
-const spNames = {};
-function spName(key) {
-  if (!spNames[key]) {
-    const bytes = crypto.getRandomValues(new Uint8Array(7));
-    let name = String.fromCharCode(98 + (bytes[0] % 25));
-    for (const b of bytes.subarray(1)) name += (b % 36).toString(36);
-    spNames[key] = name;
-  }
-  return spNames[key];
-}
-
-const SPONSOR_CSS = `
-.__banner { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.__head, .__bannerHead, .__row { display: flex; align-items: center; gap: 8px; }
-.__head { margin: 0 0 6px; flex-wrap: wrap; }
-.__logo { width: 70px; height: auto; }
-.__ad, .__plat, .__sub { color: var(--muted); font-size: 12px; }
-.__bannerHead { justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
-.__title { font-size: 18px; }
-.__sub { margin: 3px 0 0; }
-.__all, .__cta { display: inline-flex; align-items: center; gap: 4px; color: var(--lab-ink); font-size: 12px; }
-.__all svg, .__cta svg { width: 14px; height: 14px; }
-.__groups { display: grid; gap: 14px; }
-.__groupLabel { margin: 0 0 4px; font-weight: 600; font-size: 12px; }
-.__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 16px; }
-.__tile { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; }
-.__tile:hover .__name { text-decoration: underline; }
-.__cover { position: relative; aspect-ratio: 380 / 218; background: var(--soft); border-radius: 4px; }
-.__cover img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.__off { color: var(--muted); font-size: 11px; }
-.__tileBody { display: grid; }
-.__name, .__price { font-size: 13px; }
-.__price:empty { display: none; }
-`;
-
-async function renderSponsor() {
-  const news = $('#news');
-  if (!news) return;
-  const prices = await igPrices;
-  const k = spName;
-  const priceOf = (p) => prices[p.path.split('-')[0]];
-  const igUrl = (path = '') => `${IG}/${IG_STORE[getLang()] || 'en'}/${path}?igr=${IG_REF}`;
-  const offChip = (d) => (Number(d?.off) > 0 ? `<span class="${k('off')}">-${Math.round(d.off)}%</span>` : '');
-  const money = (n) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR' }).format(n);
-  const linkAttrs = (href, label) => `href="${esc(href)}" target="_blank" rel="sponsored noopener"${label ? ` aria-label="${esc(label)}"` : ''}`;
-  const arrow = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const head = `<p class="${k('head')}"><img class="${k('logo')}" src="assets/img/instant-gaming-logo.svg" alt="Instant Gaming" width="1218" height="348">` +
-    `<span class="${k('ad')}">${esc(t('ig.sponsored'))}</span></p>`;
-
-  const style = document.createElement('style');
-  style.textContent = SPONSOR_CSS.replace(/__([a-zA-Z]+)/g, (_, key) => k(key));
-  document.head.append(style);
-
-  const tile = (p) => {
-    const d = priceOf(p);
-    return `<a class="${k('tile')}" ${linkAttrs(igUrl(p.path), t('ig.buyFor', { game: p.name, plat: p.plat }))}>` +
-      `<span class="${k('cover')}"><img src="${esc(p.img)}" alt="" width="380" height="218" loading="lazy" decoding="async" referrerpolicy="no-referrer">` +
-      '</span>' +
-      `<span class="${k('tileBody')}"><span class="${k('plat')}">${esc(p.plat)}</span><b class="${k('name')}">${esc(p.name)}</b>` +
-      `<span class="${k('row')}"><span class="${k('price')}">${d ? esc(money(d.price)) : ''}</span>${offChip(d)}<span class="${k('cta')}">${esc(t('ig.buy'))}${arrow}</span></span></span></a>`;
-  };
-  const group = (label, products) => `<div><p class="${k('groupLabel')}">${esc(label)}</p>` +
-    `<div class="${k('tiles')}">${products.map(tile).join('')}</div></div>`;
-  const banner = document.createElement('section');
-  banner.className = 'wrap section';
-  banner.setAttribute('aria-label', t('ig.aria'));
-  banner.innerHTML =
-    `<div class="${k('banner')}">` +
-      `<div class="${k('bannerHead')}">` +
-        `<div>${head}<h2 class="${k('title')}">${esc(t('ig.bannerTitle'))}</h2><p class="${k('sub')}">${esc(t('ig.bannerText'))}</p></div>` +
-        `<a class="${k('all')}" ${linkAttrs(igUrl('l/gta6'))}>${esc(t('ig.allDeals'))}${arrow}</a>` +
-      '</div>' +
-      `<div class="${k('groups')}">` +
-        group(t('ig.consoleGroup'), [IG_PRODUCTS.xbox, IG_PRODUCTS.ps5, IG_PRODUCTS.ultimate]) +
-        group(t('ig.pcGroup'), [IG_PRODUCTS.gtav, IG_PRODUCTS.rdr2]) +
-      '</div>' +
-    '</div>';
-  // Leave the thumbnail space empty if the cover is unavailable.
-  for (const img of banner.querySelectorAll(`.${k('cover')} img`)) img.addEventListener('error', () => img.remove(), { once: true });
-  news.after(banner);
-}
+const state = { data: null, community: null, lab: [], sort: 'score', rt: '', ...savedRunsOn };
 
 async function main() {
   // Keep the existing pinned-data request even with the pinned panel removed from the homepage.
@@ -200,9 +83,9 @@ async function main() {
     community,
     initI18n(),
   ]);
-  renderSponsor().catch((err) => console.warn('Sponsor placements skipped:', err));
   const data = await res.json();
   state.data = data;
+  state.community = c;
   for (const e of data.efforts) Object.assign(e, { _s: scoreEffort(e) });
   state.lab = labBuilds(c);
 
@@ -568,7 +451,8 @@ function renderRace() {
    players to the Lab (owner, 2026-12-06). Each build's stats load once per page view; the API keeps them 5 minutes. */
 const openStats = new Set();
 const statsCache = new Map();
-const loadStats = (id) => {
+const loadStats = async (id) => {
+  if (location.hostname.endsWith('.github.io')) return publishedBuildStats(state.community, id);
   if (!statsCache.has(id)) statsCache.set(id, fetchBuildStats(id).catch((err) => { statsCache.delete(id); throw err; }));
   return statsCache.get(id);
 };

@@ -187,7 +187,19 @@
 .story:hover { transform: none; }
 .story:hover h3 { text-decoration: underline; }
 .story .story-media, .story.is-small .story-media { aspect-ratio: 16 / 10; min-height: 0; height: auto; border-radius: 6px; }
-.story .story-cat { inset: auto 4px 4px; width: max-content; max-width: calc(100% - 8px); padding: 1px 4px; font-size: 9px; border-radius: 3px; }
+#news-list .story-cat {
+  inset: auto auto 4px 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bs-glance .bs-col-published { cursor: default; }
+.bs-glance .bs-col-published:hover { border-color: transparent; }
+.bs-top + .bs-sub { margin-top: 8px; }
 .story .story-body { padding: 0; }
 .story h3, .story.is-small h3 { font-size: 16px; font-weight: 700; }
 .story p { margin-top: 4px; }

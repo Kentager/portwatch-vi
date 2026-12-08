@@ -136,6 +136,8 @@
   "bs.error": "Couldn't load the stats.",
   "bs.retry": "Try again",
   "bs.days": "Last 30 days",
+  "bs.published": "Published Lab summary",
+  "bs.fullLab": "View full stats on PortWatch Lab",
   "bs.daysTip": "Live: what testers reported in the last 30 days, updated every 5 minutes. The score on the card is the number to quote.",
   "bs.rowFps": "Frame rate",
   "bs.rowMemory": "Memory use",
