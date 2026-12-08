@@ -131,7 +131,8 @@ function snapshot({ data, opts, mode }) {
   ];
   const date = new Date(published ? data.at : data.at || Date.now());
   const day = Number.isFinite(date.getTime()) ? date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const label = published ? 'bs.published' : 'bs.days';
+  const label = published ? 'bs.published' : data.archived ? 'bs.archived' : 'bs.days';
+  const live = !published && !data.archived;
   const name = opts.name || data.build?.name || '';
   const columns = cols.map((c) => {
     const content = `<span class="bs-col-head">${modePill(c.m)}</span>
@@ -142,7 +143,7 @@ function snapshot({ data, opts, mode }) {
   return `<div class="bs-snap">
     <div class="bs-snap-head">
       ${opts.avatar ? `<img class="bs-avatar" src="${esc(opts.avatar)}" alt="" loading="lazy" data-hide-on-error>` : `<span class="bs-avatar" aria-hidden="true">${esc(name.slice(0, 2))}</span>`}
-      <div class="bs-snap-title"><b>${esc(name)}</b><span${published ? '' : ` title="${esc(t('bs.daysTip'))}"`}>${published ? '' : '<i class="bs-pulse" aria-hidden="true"></i>'}${esc(t(label))}${day ? `<span class="vsep" aria-hidden="true"></span>${esc(day)}` : ''}</span></div>
+      <div class="bs-snap-title"><b>${esc(name)}</b><span${live ? ` title="${esc(t('bs.daysTip'))}"` : ''}>${live ? '<i class="bs-pulse" aria-hidden="true"></i>' : ''}${esc(t(label))}${day ? `<span class="vsep" aria-hidden="true"></span>${esc(day)}` : ''}</span></div>
       ${Number.isFinite(opts.score) ? `<div class="bs-snap-score"><b>${num(opts.score)}<small>%</small></b>${opts.scoreMode ? modePill(opts.scoreMode) : ''}</div>` : ''}
     </div>
     <div class="bs-glance" role="${published ? 'group' : 'radiogroup'}" aria-label="${esc(t('race.rtLabel'))}">

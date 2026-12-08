@@ -33,9 +33,9 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/stats.css">
-  <link rel="stylesheet" href="assets/css/home.css?v=4">
+  <link rel="stylesheet" href="assets/css/home.css?v=5">
   <script src="assets/js/theme.js"></script>
-  <script type="module" src="assets/js/app.js?v=home-4"></script>
+  <script type="module" src="assets/js/app.js?v=home-5"></script>
 </head>
 <body>
   <a class="skip" href="#race" data-i18n="skip">Skip to the leaderboard</a>
@@ -80,14 +80,14 @@
               <div class="ov-stat"><b id="ov-builds">-</b><small><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span data-i18n="ov.builds">Builds ranked</span></small></div>
             </div>
           </div>
-          <details class="overview-chart" id="overview-chart">
-            <summary data-i18n="ov.chart">Progress chart</summary>
+          <div class="overview-chart" role="group" aria-labelledby="overview-chart-title">
+            <p class="overview-chart-title" id="overview-chart-title" data-i18n="ov.chart">Progress chart</p>
             <div class="mega" id="mega">
               <div class="mega-markers" id="mega-markers"></div>
               <div class="mega-track"><div class="mega-fill" id="mega-fill"></div><div class="mega-ticks" id="mega-ticks"></div></div>
               <div class="mega-labels" id="mega-labels"></div>
             </div>
-          </details>
+          </div>
           <div class="lab-foot" id="ov-foot"></div>
         </div>
       </section>

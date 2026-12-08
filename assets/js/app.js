@@ -1,6 +1,6 @@
 import { MILESTONES } from './scoring.js';
 import { LADDER, LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_MARKS, labGpus, labSystems, labSystemMark, labRunsOn, LAB_GPU_MIN_REPORTS } from './lab-engine.js';
-import { fetchBuildStats, publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-4';
+import { publishedBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js?v=home-5';
 import { getLiveViewers, trackView } from './backend.js';
 import { readHardwareSamples, matchesHardware, summarizeSamples } from './hardware-samples.js';
 import { initI18n, t, tr, tn, locale } from './i18n.js';
@@ -61,7 +61,7 @@ const savedRunsOn = (() => {
   } catch { return { gpu: '', os: '' }; }
 })();
 const state = {
-  data: null, community: null, lab: [], samples: null, matched: new Map(),
+  data: null, community: null, lab: [], samples: null, visibleBuilds: new Map(),
   sort: 'score', rt: '', card: '', cpu: '', ram: '', ...savedRunsOn,
 };
 
@@ -256,14 +256,11 @@ function renderOverall(c) {
     <span class="rule-chip" title="${esc(t('lab.rule'))}">${UI.noFg}${esc(t('lab.ruleFg'))}</span>
     <span id="watching" title="${esc(t('hero.watchingTitle'))}" hidden></span>`;
 
-  const chart = $('#overview-chart');
   const draw = () => {
-    if (!chart.open) return;
     drawMarkers(ranked.slice(0, 6), top);
     layoutMegaLabels();
   };
   draw();
-  chart.addEventListener('toggle', draw);
   document.fonts?.ready.then(draw); // Inter swaps in after first paint and changes label widths
   let raf;
   window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });
@@ -306,6 +303,13 @@ function drawMarkers(builds, leader) {
                 ${face}
               </a>`;
     }).join('');
+  for (const marker of box.querySelectorAll('.marker')) {
+    const name = marker.querySelector('.mk-name');
+    const center = parseFloat(marker.style.left);
+    const half = name.offsetWidth / 2;
+    const shift = Math.max(half - center, Math.min(0, W - center - half));
+    name.style.left = `calc(50% + ${shift}px)`;
+  }
 }
 
 // Milestone labels sit under their ticks, 10% apart up to Playable. When neighbours would touch
@@ -462,7 +466,7 @@ function renderRace() {
     fps: (a, b) => fps(b) - fps(a) || byLabScore(a, b),
   };
   list.sort(sorts[state.sort]);
-  state.matched = new Map(useSamples ? list.map((build) => [build.id, build.rows]) : []);
+  state.visibleBuilds = new Map(list.map((build) => [build.id, build]));
   $('#hardware-clear').hidden = !filtering;
   $('#sort [value="testers"]').textContent = t(useSamples ? 'hardware.records' : 'race.sortTesters');
   const source = state.samples ? t('hardware.source', {
@@ -476,7 +480,7 @@ function renderRace() {
   $('#race-list').innerHTML = (list.map((build, index) => labCard(build, index + 1)).join('') || `<li class="empty">${esc(empty)}</li>`) +
     (filtering ? '' : labNuked(state.data.nukedBuilds || []));
   // A card whose stats were open before a re-sort or a filter change opens again with the new sample rows.
-  for (const id of openStats) {
+  for (const id of openStats.keys()) {
     const card = $(`#race-list [data-build="${CSS.escape(id)}"]`);
     if (card) toggleStats(card, true, false);
     else openStats.delete(id);
@@ -509,48 +513,61 @@ function sampleTable(rows) {
   </table></div>`;
 }
 
-/* ---------- Stats under a card ----------
-   The Stats button opens the build's stats (build-stats.js) under its card, sliding down, instead of sending
-   players to the Lab (owner, 2026-12-06). Each build's stats load once per page view; the API keeps them 5 minutes. */
-const openStats = new Set();
-const statsCache = new Map();
-const loadStats = async (id) => {
-  if (location.hostname.endsWith('.github.io')) return publishedBuildStats(state.community, id);
-  if (!statsCache.has(id)) statsCache.set(id, fetchBuildStats(id).catch((err) => { statsCache.delete(id); throw err; }));
-  return statsCache.get(id);
-};
+/* ---------- Stats under a card ---------- */
+const openStats = new Map();
+let fullStats;
+function loadFullStats() {
+  fullStats ??= fetch('data/build-stats.json', { cache: 'no-cache' }).then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }).catch((err) => { fullStats = undefined; throw err; });
+  return fullStats;
+}
+
 function toggleStats(card, open, animate = true) {
   const id = card.dataset.build;
   const wrap = card.querySelector('.bs-wrap');
   const btn = card.querySelector('[data-stats]');
-  if (!wrap || !btn) return;
   open ??= !wrap.classList.contains('is-open');
   if (!animate) wrap.classList.add('no-anim');
   wrap.classList.toggle('is-open', open);
   card.classList.toggle('has-stats', open);
   wrap.inert = !open;
   btn.setAttribute('aria-expanded', String(open));
+  const fullBtn = card.querySelector('[data-full-stats]');
+  if (!open && document.activeElement === fullBtn) btn.focus();
+  fullBtn.hidden = !open;
   if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.remove('no-anim')));
   if (!open) { openStats.delete(id); return; }
-  openStats.add(id);
-  const box = wrap.querySelector('.bs');
-  if (box.dataset.state === 'ready' || box.dataset.state === 'loading') return;
-  const rows = state.matched.get(id);
-  if (rows) {
-    box.dataset.state = 'ready';
-    box.innerHTML = sampleTable(rows);
-    return;
+  showStats(card, openStats.get(id) || 'summary');
+}
+
+async function showStats(card, view) {
+  const id = card.dataset.build;
+  const build = state.visibleBuilds.get(id);
+  const box = card.querySelector('.bs');
+  const full = view === 'full';
+  const btn = card.querySelector('[data-full-stats]');
+  openStats.set(id, view);
+  btn.lastElementChild.textContent = t(full ? 'bs.showSummary' : 'bs.showFull');
+  box._bs = null;
+
+  const opts = { mode: build.rt, name: build.name, avatar: labAvatar(build), score: build.lab.score, scoreMode: build.rt };
+  try {
+    if (full) {
+      box.innerHTML = statsSkeleton();
+      const data = (await loadFullStats())[id];
+      if (!card.isConnected || openStats.get(id) !== view) return;
+      if (!data) throw new Error(t('bs.noArchive'));
+      renderStats(box, { ...data, archived: true }, opts);
+    } else if (build.rows) {
+      box.innerHTML = sampleTable(build.rows);
+    } else {
+      renderStats(box, publishedBuildStats(state.community, id), opts);
+    }
+  } catch (err) {
+    if (card.isConnected && openStats.get(id) === view) box.innerHTML = statsError(err.message);
   }
-  box.dataset.state = 'loading';
-  box.innerHTML = statsSkeleton();
-  const v = labViews(state.rt).ranked.find((x) => x.id === id);
-  loadStats(id).then((data) => {
-    box.dataset.state = 'ready';
-    renderStats(box, data, { mode: box.dataset.rt, name: v?.name, avatar: v ? labAvatar(v) : '', score: v?.lab.score, scoreMode: v?.rt });
-  }).catch((err) => {
-    box.dataset.state = 'error';
-    box.innerHTML = statsError(err.message);
-  });
 }
 
 // Builds taken off GitHub (tracker.json `nukedBuilds`, owner's call 2026-12-01), greyed at the bottom of the race
@@ -652,11 +669,12 @@ function labCard(b, rank) {
       ${b.sample ? sampleSummary(b) : ''}
       <div class="e-foot">
         <button class="lab-btn stats-btn" type="button" data-stats aria-expanded="false" aria-controls="bs-${esc(b.id)}">${UI.chart}<span class="sb-show">${esc(t('labCard.stats'))}</span><span class="sb-hide">${esc(t('bs.hide'))}</span>${UI.chev}</button>
+        <button class="lab-btn stats-btn full-stats-btn" type="button" data-full-stats aria-controls="bs-${esc(b.id)}" hidden>${UI.chart}<span>${esc(t('bs.showFull'))}</span></button>
         <span class="spacer"></span>
         ${url ? `<a class="gh-link" href="${esc(url)}" target="_blank" rel="noopener nofollow">${repoHost(b.repo) === 'github.com' ? ICON.gh : ICON.code}${esc(t('hardware.repository', { host: hostName(repoHost(b.repo)) }))}</a>` : ''}
       </div>
     </div>
-    <div class="bs-wrap" id="bs-${esc(b.id)}" inert><div class="bs-clip"><div class="bs" data-rt="${esc(b.rt || '')}"></div></div></div>
+    <div class="bs-wrap" id="bs-${esc(b.id)}" inert><div class="bs-clip"><div class="bs"></div></div></div>
   </li>`;
 }
 
@@ -762,8 +780,11 @@ function bindControls() {
   syncButtons();
   $('#race-list').addEventListener('click', (ev) => {
     const card = ev.target.closest('[data-build]');
-    if (card && ev.target.closest('[data-stats]')) toggleStats(card);
-    if (card && ev.target.closest('[data-bs-retry]')) { card.querySelector('.bs').dataset.state = ''; toggleStats(card, true, false); }
+    if (!card) return;
+    const view = openStats.get(card.dataset.build);
+    if (ev.target.closest('[data-stats]')) toggleStats(card);
+    if (ev.target.closest('[data-full-stats]')) showStats(card, view === 'full' ? 'summary' : 'full');
+    if (ev.target.closest('[data-bs-retry]')) showStats(card, view);
   });
 
   // Avatar fallbacks without inline handlers.

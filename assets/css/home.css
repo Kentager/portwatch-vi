@@ -101,11 +101,11 @@
 .ov-stat { min-width: 0; padding: 0; background: none; }
 .ov-stat b { font-size: 18px; font-weight: 700; }
 .overview-chart { margin-top: 8px; }
-.overview-chart summary { width: fit-content; cursor: pointer; color: var(--lab-ink); font-size: 13px; font-weight: 600; }
-.overview-chart summary:hover { text-decoration: underline; }
+.overview-chart-title { margin: 0; color: var(--lab-ink); font-size: 13px; font-weight: 600; }
 .mega { margin-top: 0; }
 .mega-markers { height: 72px; }
 .marker img, .marker .mk-fallback { box-shadow: none; }
+.mega-markers .mk-name { transform: translateX(-50%); }
 .marker.is-leader img, .marker.is-leader .mk-fallback { box-shadow: 0 0 0 1px var(--lab-accent); }
 .mega-track { height: 10px; }
 .bar-fill::after, .mega-fill::after { display: none; }
@@ -181,6 +181,9 @@
 .e-foot { margin-top: 10px; padding-top: 8px; gap: 5px 8px; }
 .lab-btn, .more-link { border-radius: 6px; }
 .lab-effort .e-foot .lab-btn { padding: 4px 9px; }
+.lab-effort .e-foot .full-stats-btn { padding-inline: 12px; border-radius: 999px; }
+.lab-effort .e-foot .full-stats-btn[hidden] { display: none; }
+.lab-effort .bs-top:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .lab-btn.is-primary { background: var(--lab-tint-2); color: var(--lab-ink); border-color: var(--line); box-shadow: none; }
 .lab-btn.fps-btn { background: var(--surface); color: var(--ink-2); border-color: var(--line); }
 .lab-nuked { background: var(--surface); border: 1px solid var(--line); }
