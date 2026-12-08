@@ -3,7 +3,6 @@ import { LADDER_SHARE, FIDELITY_FULL_FPS, LAB_MIN_TESTERS, modeCounts, LAB_PART_
 import { fetchBuildStats, statsSkeleton, statsError, renderStats } from './build-stats.js';
 import { getLiveViewers, trackView } from './backend.js';
 import { coverHtml, articlePath, newsTime, byNewest, noticesHtml } from './news-shared.js';
-import { fillPinned } from './pinned.js';
 import { initI18n, t, tr, tn, locale, getLang } from './i18n.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -71,14 +70,7 @@ const savedRunsOn = (() => {
 const state = { data: null, lab: [], sort: 'score', rt: '', ...savedRunsOn };
 
 // ---------- Sponsored placements: Instant Gaming ----------
-// The GTA VI deal under the hero's answer and the deals banner between News and the Watchlist. Every link carries
-// the affiliate code and rel="sponsored", and every placement is labelled Sponsored. Kept apart from the race, the
-// scores and the news.
-//
-// Both are built here, in the page's own script, and every class name they use is made up afresh on each page load
-// (spName): no fixed id, class or file names them. Their styles are SPONSOR_CSS, with each `__name` swapped for that
-// load's class name. main() runs renderSponsor without waiting on it, and a failure in it only leaves them out.
-//
+// The deals below the news use affiliate links and carry a sponsorship label.
 // Prices come from data/deals.json, which scripts/update-deals.mjs refreshes every few hours
 // (.github/workflows/deals.yml); that script reads the products from the `path:` entries below. Each price shows only
 // for PRICE_TTL_MS after it was checked, then that product falls back to "Get the key", so the page never shows a
@@ -92,9 +84,9 @@ const PRICE_WAIT_MS = 4000; // past this, the placements render without prices i
 const IG_CDN = 'https://gaming-cdn.com/images/products';
 
 const IG_PRODUCTS = {
-  xbox: { path: '15505-buy-grand-theft-auto-vi-xbox-series-x-s-microsoft-store/', name: 'Grand Theft Auto VI', plat: 'Xbox Series X|S', short: 'Xbox Series X|S',
+  xbox: { path: '15505-buy-grand-theft-auto-vi-xbox-series-x-s-microsoft-store/', name: 'Grand Theft Auto VI', plat: 'Xbox Series X|S',
     img: `${IG_CDN}/15505/380x218/grand-theft-auto-vi-xbox-series-x-s-microsoft-store-cover.jpg` },
-  ps5: { path: '15506-buy-grand-theft-auto-vi-playstation-5-playstation-store/', name: 'Grand Theft Auto VI', plat: 'PlayStation 5', short: 'PS5',
+  ps5: { path: '15506-buy-grand-theft-auto-vi-playstation-5-playstation-store/', name: 'Grand Theft Auto VI', plat: 'PlayStation 5',
     img: `${IG_CDN}/15506/380x218/grand-theft-auto-vi-playstation-5-playstation-store-cover.jpg` },
   ultimate: { path: '23073-buy-grand-theft-auto-vi-ultimate-edition-xbox-series-x-s-microsoft-store/', name: 'GTA VI Ultimate Edition', plat: 'Xbox Series X|S',
     img: `${IG_CDN}/23073/380x218/grand-theft-auto-vi-ultimate-edition-xbox-series-x-s-microsoft-store-cover.jpg` },
@@ -123,136 +115,33 @@ function spName(key) {
   return spNames[key];
 }
 
-// Instant Gaming's brand orange is #ff5400. The hero deal sits on the hero photo and the banner is a dark "night"
-// card in both themes, so both use fixed light-on-dark colours.
 const SPONSOR_CSS = `
-.__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
-.__ad { padding: 2px 8px; border: 1px solid rgba(255, 255, 255, .42); border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .88); }
-.__logo { display: block; width: auto; height: 30px; }
-.__off { padding: 3px 7px; border-radius: 8px; background: #170b30; color: #ffd27a; font-size: 12.5px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.__deal {
-  max-width: 560px;
-  margin: 26px 0 0;
-  padding: 14px 14px 14px 18px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, rgba(255, 84, 0, .26), rgba(255, 255, 255, .09) 60%);
-  border: 1px solid rgba(255, 255, 255, .26);
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  box-shadow: 0 20px 60px rgba(10, 6, 30, .35);
-  animation: rise .6s ease both;
-}
-.__pitch { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: rgba(255, 255, 255, .88); }
-.__pitch b { color: #fff; font-weight: 800; }
-.__buy { display: flex; flex-wrap: wrap; gap: 10px; }
-.__btn {
-  position: relative; isolation: isolate; overflow: hidden;
-  flex: 1 1 210px; min-width: 0;
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 10px 9px 16px;
-  border-radius: 15px;
-  color: #fff; text-decoration: none;
-  background: linear-gradient(135deg, #ff7a2a, #ff5400 55%, #e64200);
-  box-shadow: 0 8px 24px rgba(255, 84, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .3);
-  transition: transform .15s, box-shadow .15s, filter .15s;
-}
-.__btn::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .4) 50%, transparent 65%); transform: translateX(-100%); animation: __shine 6s ease-in-out 1.5s infinite; }
-.__btn + .__btn::after { animation-delay: 1.8s; }
-@keyframes __shine { 0%, 60% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
-.__btn:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 12px 32px rgba(255, 84, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .3); }
-.__btn:active { transform: none; }
-.__btn:focus-visible, .__tile:focus-visible, .__all:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.__btnText { display: grid; min-width: 0; margin-right: auto; line-height: 1.15; }
-.__btnText small { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; opacity: .92; }
-.__btnText b { font-family: var(--display); font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.__go { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .2); }
-.__go svg, .__all svg, .__cta svg { width: 16px; height: 16px; transition: transform .15s; }
-.__btn:hover .__go svg, .__all:hover svg, .__tile:hover .__cta svg { transform: translateX(2px); }
-@media (max-width: 520px) {
-  .__deal { margin-top: 20px; padding: 13px 12px 12px 14px; border-radius: 20px; }
-  .__pitch { font-size: 14.5px; }
-  .__btn { flex-basis: 100%; }
-}
-
-.__banner {
-  position: relative; isolation: isolate; overflow: hidden;
-  padding: 30px 32px 28px;
-  border-radius: 28px;
-  color: #fff;
-  background:
-    radial-gradient(70% 90% at 100% 0%, rgba(255, 84, 0, .42), transparent 62%),
-    radial-gradient(60% 90% at 0% 100%, rgba(122, 92, 255, .38), transparent 62%),
-    linear-gradient(160deg, #26124d 0%, #160b2e 55%, #0e0a1d 100%);
-  box-shadow: var(--shadow-lg);
-}
-.__sun {
-  position: absolute; z-index: -1; right: -70px; top: -150px;
-  width: 340px; height: 340px; border-radius: 50%;
-  background: linear-gradient(#fff1b0, #ffb05c 55%, #ff3d7f);
-  opacity: .42;
-  -webkit-mask-image: linear-gradient(#000 0 56%, transparent 56% 59%, #000 59% 68%, transparent 68% 72%, #000 72% 80%, transparent 80% 85%, #000 85%);
-  mask-image: linear-gradient(#000 0 56%, transparent 56% 59%, #000 59% 68%, transparent 68% 72%, #000 72% 80%, transparent 80% 85%, #000 85%);
-}
-.__banner .__logo { height: 38px; }
-.__bannerHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px; margin: 0 0 24px; }
-.__title {
-  margin: 10px 0 8px;
-  font-size: clamp(28px, 3.6vw, 44px); font-weight: 900; line-height: 1.02; letter-spacing: -.035em;
-  background: linear-gradient(90deg, #fff 0%, #ffe2a8 55%, #ff8a5c 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  padding-bottom: .08em;
-}
-.__sub { max-width: 58ch; margin: 0; font-size: 15.5px; color: rgba(255, 255, 255, .8); }
-.__all {
-  flex: none; display: inline-flex; align-items: center; gap: 8px;
-  padding: 13px 18px 13px 22px; border-radius: 999px;
-  background: linear-gradient(135deg, #ff7a2a, #ff5400 55%, #e64200);
-  color: #fff; font-weight: 800; text-decoration: none;
-  box-shadow: 0 10px 28px rgba(255, 84, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .3);
-  transition: transform .15s, box-shadow .15s;
-}
-.__all:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 84, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .3); }
-.__groups { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; }
-.__groupLabel { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .68); }
-.__tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
-.__tile {
-  display: flex; flex-direction: column; min-width: 0;
-  border-radius: 16px; overflow: hidden;
-  background: rgba(255, 255, 255, .07);
-  border: 1px solid rgba(255, 255, 255, .12);
-  color: #fff; text-decoration: none;
-  transition: transform .18s, border-color .18s, background .18s, box-shadow .18s;
-}
-.__tile:hover { transform: translateY(-4px); border-color: rgba(255, 122, 42, .85); background: rgba(255, 255, 255, .1); box-shadow: 0 14px 34px rgba(255, 84, 0, .3); }
-.__cover { position: relative; display: block; aspect-ratio: 380 / 218; overflow: hidden; background: linear-gradient(135deg, #4b2386, #e0337f 60%, #ff7a4d); }
-.__cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
-.__tile:hover .__cover img { transform: scale(1.05); }
-.__cover .__off { position: absolute; left: 8px; top: 8px; background: #ff5400; color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
-.__tileBody { display: grid; gap: 1px; padding: 10px 12px 12px; }
-.__plat { font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: rgba(255, 255, 255, .62); }
-.__name { overflow: hidden; font-size: 14px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.__price { font-family: var(--display); font-size: 19px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.__cta { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px 5px 12px; border-radius: 999px; background: #ff5400; font-size: 12.5px; font-weight: 800; }
-.__cta svg { width: 14px; height: 14px; }
-@media (max-width: 1000px) { .__groups { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) {
-  .__banner { padding: 24px 18px 20px; border-radius: 22px; }
-  .__sun { right: -140px; top: -190px; opacity: .26; }
-  .__banner .__logo { height: 32px; }
-  .__all { width: 100%; justify-content: center; }
-  .__tiles { grid-auto-columns: minmax(190px, 68%); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 4px; scroll-padding: 0 18px; }
-  .__tiles::-webkit-scrollbar { display: none; }
-  .__tile { scroll-snap-align: start; }
-  .__tile:hover { transform: none; }
-}
+.__banner { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.__head, .__bannerHead, .__row { display: flex; align-items: center; gap: 8px; }
+.__head { margin: 0 0 6px; flex-wrap: wrap; }
+.__logo { width: 70px; height: auto; }
+.__ad, .__plat, .__sub { color: var(--muted); font-size: 12px; }
+.__bannerHead { justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
+.__title { font-size: 18px; }
+.__sub { margin: 3px 0 0; }
+.__all, .__cta { display: inline-flex; align-items: center; gap: 4px; color: var(--lab-ink); font-size: 12px; }
+.__all svg, .__cta svg { width: 14px; height: 14px; }
+.__groups { display: grid; gap: 14px; }
+.__groupLabel { margin: 0 0 4px; font-weight: 600; font-size: 12px; }
+.__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 16px; }
+.__tile { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; }
+.__tile:hover .__name { text-decoration: underline; }
+.__cover { position: relative; aspect-ratio: 380 / 218; background: var(--soft); border-radius: 4px; }
+.__cover img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.__off { color: var(--muted); font-size: 11px; }
+.__tileBody { display: grid; }
+.__name, .__price { font-size: 13px; }
+.__price:empty { display: none; }
 `;
 
 async function renderSponsor() {
-  const lede = $('.hero-copy .lede');
   const news = $('#news');
-  if (!lede && !news) return;
+  if (!news) return;
   const prices = await igPrices;
   const k = spName;
   const priceOf = (p) => prices[p.path.split('-')[0]];
@@ -268,60 +157,38 @@ async function renderSponsor() {
   style.textContent = SPONSOR_CSS.replace(/__([a-zA-Z]+)/g, (_, key) => k(key));
   document.head.append(style);
 
-  // Hero deal: GTA VI on console, right under the answer.
-  if (lede) {
-    const btn = (p) => {
-      const d = priceOf(p);
-      return `<a class="${k('btn')}" ${linkAttrs(igUrl(p.path), t('ig.buyFor', { game: p.name, plat: p.plat }))}>` +
-        `<span class="${k('btnText')}"><small>${esc(p.short)}</small><b>${d ? esc(money(d.price)) : esc(t('ig.getKey'))}</b></span>` +
-        offChip(d) +
-        `<span class="${k('go')}">${arrow}</span></a>`;
-    };
-    const deal = document.createElement('aside');
-    deal.className = k('deal');
-    deal.setAttribute('aria-label', t('ig.aria'));
-    deal.innerHTML = head +
-      `<p class="${k('pitch')}"><b>${esc(t('ig.dealLead'))}</b> ${esc(t('ig.dealText'))}</p>` +
-      `<div class="${k('buy')}">${btn(IG_PRODUCTS.xbox)}${btn(IG_PRODUCTS.ps5)}</div>`;
-    lede.after(deal);
-  }
-
-  // Deals banner: its own section after News, apart from the race and the news.
-  if (news) {
-    const tile = (p) => {
-      const d = priceOf(p);
-      return `<a class="${k('tile')}" ${linkAttrs(igUrl(p.path), t('ig.buyFor', { game: p.name, plat: p.plat }))}>` +
-        `<span class="${k('cover')}"><img src="${esc(p.img)}" alt="" width="380" height="218" loading="lazy" decoding="async" referrerpolicy="no-referrer">` +
-        offChip(d) + '</span>' +
-        `<span class="${k('tileBody')}"><span class="${k('plat')}">${esc(p.plat)}</span><b class="${k('name')}">${esc(p.name)}</b>` +
-        `<span class="${k('row')}"><span class="${k('price')}">${d ? esc(money(d.price)) : ''}</span><span class="${k('cta')}">${esc(t('ig.buy'))}${arrow}</span></span></span></a>`;
-    };
-    const group = (label, products) => `<div><p class="${k('groupLabel')}">${esc(label)}</p>` +
-      `<div class="${k('tiles')}">${products.map(tile).join('')}</div></div>`;
-    const banner = document.createElement('section');
-    banner.className = 'wrap section';
-    banner.setAttribute('aria-label', t('ig.aria'));
-    banner.innerHTML =
-      `<div class="${k('banner')}">` +
-        `<div class="${k('sun')}" aria-hidden="true"></div>` +
-        `<div class="${k('bannerHead')}">` +
-          `<div>${head}<h2 class="${k('title')}">${esc(t('ig.bannerTitle'))}</h2><p class="${k('sub')}">${esc(t('ig.bannerText'))}</p></div>` +
-          `<a class="${k('all')}" ${linkAttrs(igUrl('l/gta6'))}>${esc(t('ig.allDeals'))}${arrow}</a>` +
-        '</div>' +
-        `<div class="${k('groups')}">` +
-          group(t('ig.consoleGroup'), [IG_PRODUCTS.xbox, IG_PRODUCTS.ps5, IG_PRODUCTS.ultimate]) +
-          group(t('ig.pcGroup'), [IG_PRODUCTS.gtav, IG_PRODUCTS.rdr2]) +
-        '</div>' +
-      '</div>';
-    // A cover the CDN can't serve leaves the tile's gradient instead of a broken image.
-    for (const img of banner.querySelectorAll(`.${k('cover')} img`)) img.addEventListener('error', () => img.remove(), { once: true });
-    news.after(banner);
-  }
+  const tile = (p) => {
+    const d = priceOf(p);
+    return `<a class="${k('tile')}" ${linkAttrs(igUrl(p.path), t('ig.buyFor', { game: p.name, plat: p.plat }))}>` +
+      `<span class="${k('cover')}"><img src="${esc(p.img)}" alt="" width="380" height="218" loading="lazy" decoding="async" referrerpolicy="no-referrer">` +
+      '</span>' +
+      `<span class="${k('tileBody')}"><span class="${k('plat')}">${esc(p.plat)}</span><b class="${k('name')}">${esc(p.name)}</b>` +
+      `<span class="${k('row')}"><span class="${k('price')}">${d ? esc(money(d.price)) : ''}</span>${offChip(d)}<span class="${k('cta')}">${esc(t('ig.buy'))}${arrow}</span></span></span></a>`;
+  };
+  const group = (label, products) => `<div><p class="${k('groupLabel')}">${esc(label)}</p>` +
+    `<div class="${k('tiles')}">${products.map(tile).join('')}</div></div>`;
+  const banner = document.createElement('section');
+  banner.className = 'wrap section';
+  banner.setAttribute('aria-label', t('ig.aria'));
+  banner.innerHTML =
+    `<div class="${k('banner')}">` +
+      `<div class="${k('bannerHead')}">` +
+        `<div>${head}<h2 class="${k('title')}">${esc(t('ig.bannerTitle'))}</h2><p class="${k('sub')}">${esc(t('ig.bannerText'))}</p></div>` +
+        `<a class="${k('all')}" ${linkAttrs(igUrl('l/gta6'))}>${esc(t('ig.allDeals'))}${arrow}</a>` +
+      '</div>' +
+      `<div class="${k('groups')}">` +
+        group(t('ig.consoleGroup'), [IG_PRODUCTS.xbox, IG_PRODUCTS.ps5, IG_PRODUCTS.ultimate]) +
+        group(t('ig.pcGroup'), [IG_PRODUCTS.gtav, IG_PRODUCTS.rdr2]) +
+      '</div>' +
+    '</div>';
+  // Leave the thumbnail space empty if the cover is unavailable.
+  for (const img of banner.querySelectorAll(`.${k('cover')} img`)) img.addEventListener('error', () => img.remove(), { once: true });
+  news.after(banner);
 }
 
 async function main() {
-  // The pinned message is optional: it loads alongside and never holds up or breaks the page.
-  const pinned = fetch(`data/pinned.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' })
+  // Keep the existing pinned-data request even with the pinned panel removed from the homepage.
+  void fetch(`data/pinned.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // PortWatch Lab's scores (data/community.json, rewritten about every 15 minutes by the Lab's scoring run) drive the main
   // bar and the race. If the file can't be read, both show "collecting data" and the rest of the page carries on.
@@ -340,9 +207,6 @@ async function main() {
   state.lab = labBuilds(c);
 
   renderMeta(data);
-  renderHeroArt(data.site || {});
-  startCountdown(data.exe || {});
-  pinned.then((p) => fillPinned($('#pinned'), p, { ago, when: (iso) => new Date(iso).toLocaleString(locale()) }));
   renderOverall(c);
   renderTeamBars(data.teamBars || []);
   renderChanges(data.changes || []);
@@ -354,7 +218,7 @@ async function main() {
   trackView('/').then(watchViewers); // afterwards, so this visitor is in the count
 }
 
-/* ---------- Meta & hero ---------- */
+/* ---------- Site details ---------- */
 function renderMeta(data) {
   $('#nav-updated').textContent = t('nav.updated', { ago: ago(data.updated) });
   $('#nav-updated').title = new Date(data.updated).toLocaleString(locale());
@@ -363,17 +227,6 @@ function renderMeta(data) {
     ? `${t('footer.scoutRun', { ago: ago(sc.lastRun) })}${sc.lastSummary ? `: ${sc.lastSummary}` : ''}`
     : t('inbox.every');
   window.addEventListener('scroll', () => $('#nav').classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
-}
-
-function renderHeroArt(site) {
-  if (!site.heroImage) return;
-  const img = new Image();
-  img.onload = () => {
-    $('#hero-photo').style.backgroundImage = `url("${encodeURI(site.heroImage)}")`;
-    $('#top').classList.add('has-photo');
-    if (site.heroCredit) $('#art-credit').textContent = site.heroCredit;
-  };
-  img.src = site.heroImage;
 }
 
 /* ---------- Live viewers ----------
@@ -395,56 +248,6 @@ function watchViewers() {
   refresh();
   setInterval(refresh, LIVE_REFRESH_MS);
   document.addEventListener('visibilitychange', () => { if (Date.now() - last >= LIVE_REFRESH_MS) refresh(); });
-}
-
-/* ---------- Countdown ---------- */
-function startCountdown(exe) {
-  const box = $('#countdown');
-  const by = exe.by ? t('cd.dropBy', { by: exe.by }) : t('cd.drop');
-  const released = exe.status === 'released' && exe.releasedAt;
-  const target = Date.parse(released ? exe.releasedAt : exe.expectedAt || `${exe.expected}T00:00:00Z`);
-  const dayFmt = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
-  const timeFmt = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
-
-  $('#cd-title').textContent = released ? t('cd.released') : by;
-  const src = exe.source ? ` | <a href="${esc(safeHttp(exe.source))}" target="_blank" rel="noopener">${esc(t('cd.source'))}</a>` : '';
-  if (!Number.isFinite(target)) {
-    $('#cd-status').textContent = t('cd.noDate');
-    return;
-  }
-  if (released) {
-    box.classList.add('is-released');
-    $('#cd-foot').innerHTML = `${esc(t('cd.outSince', { day: dayFmt.format(target), time: timeFmt.format(target) }))}${src}`;
-  } else {
-    const when = exe.timeAnnounced ? `${dayFmt.format(target)}, ${timeFmt.format(target)}` : t('cd.noTime', { day: dayFmt.format(target) });
-    $('#cd-foot').innerHTML = `${esc(t('cd.expected', { when }))}${src}`;
-  }
-
-  const pad = (n) => String(n).padStart(2, '0');
-  const tick = () => {
-    let diff = released ? Date.now() - target : target - Date.now();
-    const due = !released && diff <= 0;
-    if (due) diff = 0;
-    const d = Math.floor(diff / 864e5);
-    const h = Math.floor((diff % 864e5) / 36e5);
-    const m = Math.floor((diff % 36e5) / 6e4);
-    const s = Math.floor((diff % 6e4) / 1e3);
-    $('#cd-d').textContent = pad(d);
-    $('#cd-h').textContent = pad(h);
-    $('#cd-m').textContent = pad(m);
-    $('#cd-s').textContent = pad(s);
-    box.classList.toggle('is-due', due);
-    let status;
-    if (released) status = t('cd.sinceRelease');
-    else if (!due) status = t('cd.left');
-    else {
-      const late = (Date.now() - target) / 36e5;
-      status = late < 24 ? t('cd.dueNow') : t('cd.overdue', { d: Math.floor(late / 24), h: Math.floor(late % 24) });
-    }
-    $('#cd-status').textContent = status;
-  };
-  tick();
-  setInterval(tick, 1000);
 }
 
 /* ---------- PortWatch Lab: the scores behind the main bar and the race ----------
@@ -556,10 +359,6 @@ function renderOverall(c) {
   $('#ov-testers').textContent = c?.totals?.testers != null ? c.totals.testers.toLocaleString(locale()) : '-';
   $('#ov-builds').textContent = `${ranked.length}`;
 
-  // "Does GTA VI run on PC yet?": not until someone can play it; mostly once it plays well; yes when it's complete.
-  const answer = furthest?.key === 'complete' ? 'yes' : score >= 75 ? 'mostly' : furthest?.key === 'playable' ? 'sortOf' : 'notYet';
-  $('#answer').textContent = t(`answer.${answer}`);
-
   // Ticks + labels. The Lab starts at "Exe runs": it doesn't score groundwork.
   const steps = MILESTONES.filter((m) => m.key !== 'groundwork');
   $('#mega-ticks').innerHTML = steps.slice(0, -1).map((m) => `<i style="left:${labAt(m)}%"></i>`).join('');
@@ -575,10 +374,17 @@ function renderOverall(c) {
   $('#ov-foot').innerHTML = `
     <span class="rule-chip" title="${esc(t('lab.rule'))}">${UI.screen}${esc(t('lab.ruleRes'))}</span>
     <span class="rule-chip" title="${esc(t('lab.rule'))}">${UI.noFg}${esc(t('lab.ruleFg'))}</span>
+    <span id="watching" title="${esc(t('hero.watchingTitle'))}" hidden></span>
     <span class="lab-links"><a class="lab-cta" href="lab/">${esc(t('lab.join'))} <span aria-hidden="true">→</span></a></span>`;
 
-  const draw = () => { drawMarkers(ranked.slice(0, 6), top); layoutMegaLabels(); };
+  const chart = $('#overview-chart');
+  const draw = () => {
+    if (!chart.open) return;
+    drawMarkers(ranked.slice(0, 6), top);
+    layoutMegaLabels();
+  };
   draw();
+  chart.addEventListener('toggle', draw);
   document.fonts?.ready.then(draw); // Inter swaps in after first paint and changes label widths
   let raf;
   window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); });

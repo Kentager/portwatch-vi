@@ -76,6 +76,7 @@
   "pin.badge": "Creator",
 
   "ov.title": "Overall progress | community-tested in PortWatch Lab",
+  "ov.chart": "Progress chart",
   "ov.furthest": "Furthest milestone",
   "ov.testers": "Testers",
   "ov.builds": "Builds ranked",

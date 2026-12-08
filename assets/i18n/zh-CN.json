@@ -76,6 +76,7 @@
   "pin.badge": "创建者",
 
   "ov.title": "总体进度 | 由社区在 PortWatch Lab 实测",
+  "ov.chart": "进度图",
   "ov.furthest": "最远里程碑",
   "ov.testers": "测试者",
   "ov.builds": "已排名版本",
