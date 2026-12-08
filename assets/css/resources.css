@@ -1,9 +1,8 @@
 .resources-page { padding: 28px 0 44px; }
 .resource-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
 }
 .resource-card { padding: 16px 20px; min-width: 0; }
 .resource-guides { margin-top: 24px; }
@@ -59,6 +58,5 @@
 .copy-command:hover { background: var(--soft); }
 @media (max-width: 760px) {
   .resources-page { padding-top: 16px; }
-  .resource-grid { grid-template-columns: 1fr; }
   .resource-card { padding: 12px; }
 }
