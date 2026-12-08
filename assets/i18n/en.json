@@ -415,6 +415,7 @@
   "board.soon": "The board is launching soon.",
   "nav.hardware": "Benchmarks and rankings",
   "nav.newsScoring": "News and scoring",
+  "nav.resources": "Resources and compiler downloads",
   "hardware.intro": "Compare community scores and filter real test results by hardware.",
   "hardware.filters": "Hardware filters",
   "hardware.platform": "Platform",

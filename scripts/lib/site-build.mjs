@@ -72,7 +72,7 @@ function shell({ title, description, canonical, ogType = 'website', image, image
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800;900&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="../assets/css/style.css">
-  <link rel="stylesheet" href="../assets/css/home.css?v=3">
+  <link rel="stylesheet" href="../assets/css/home.css?v=4">
   <script src="../assets/js/theme.js"></script>${head}
 </head>
 <body class="page-news">
@@ -85,6 +85,7 @@ function shell({ title, description, canonical, ogType = 'website', image, image
       <nav class="nav-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
         <a href="../#race" data-i18n="nav.hardware">Benchmarks and rankings</a>
         <a href="./" aria-current="true" data-i18n="nav.newsScoring">News and scoring</a>
+        <a href="../resources/" data-i18n="nav.resources">Resources and compiler downloads</a>
       </nav>
     </div>
   </header>
@@ -251,6 +252,7 @@ export function buildSite(data) {
   const entries = [
     { loc: SITE_URL, lastmod: updated || undefined },
     { loc: `${SITE_URL}news/`, lastmod: news[0]?.date },
+    { loc: `${SITE_URL}resources/` },
     ...news.map((n) => ({ loc: articleUrl(n), lastmod: isDay(n.updatedAt) ? n.updatedAt : n.date })),
   ];
   const files = {

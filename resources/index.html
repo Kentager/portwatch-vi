@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>资源与编译器下载 · PortWatch VI</title>
+  <meta name="description" content="Windows 下的 larp-amd 下载、运行与源码编译指南，包括 CMD、PowerShell 和图文教程。">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/home.css?v=4">
+  <link rel="stylesheet" href="../assets/css/resources.css">
+  <script src="../assets/js/theme.js"></script>
+  <script defer src="../assets/js/markdown-it.js"></script>
+  <script type="module" src="../assets/js/resources-page.js"></script>
+</head>
+<body>
+  <a class="skip" href="#resources-title">跳到资源下载</a>
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../" aria-label="PortWatch VI home" data-i18n-attr="aria-label:nav.home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a5cff"/><stop offset=".55" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
+          <circle cx="16" cy="16" r="12" fill="none" stroke="#eceef3" stroke-width="5"/>
+          <circle cx="16" cy="16" r="12" fill="none" stroke="url(#bm)" stroke-width="5" stroke-linecap="round" stroke-dasharray="52 76" transform="rotate(-90 16 16)"/>
+        </svg>
+        <span>PortWatch<b>VI</b></span>
+      </a>
+      <nav class="nav-links" aria-label="Sections" data-i18n-attr="aria-label:nav.sections">
+        <a href="../#race" data-i18n="nav.hardware">Benchmarks and rankings</a>
+        <a href="../news/" data-i18n="nav.newsScoring">News and scoring</a>
+        <a href="./" aria-current="page" data-i18n="nav.resources">Resources and compiler downloads</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap resources-page" lang="zh-CN">
+    <header class="race-heading">
+      <h1 id="resources-title">资源与编译器下载</h1>
+      <p>Windows 10／11 · larp-amd 首次运行与源码编译</p>
+    </header>
+    <div class="resource-grid">
+      <section class="card resource-card" aria-label="游戏文件">
+        <div class="markdown" id="game-files"></div>
+        <noscript><p><a href="game-files.md">查看游戏文件 Markdown</a></p></noscript>
+      </section>
+      <section class="card resource-card" aria-label="启动器与编译环境">
+        <div class="markdown" id="downloads"></div>
+        <noscript><p><a href="downloads.md">查看下载清单 Markdown</a></p></noscript>
+      </section>
+    </div>
+    <section class="resource-guides" aria-labelledby="guides-title">
+      <h2 id="guides-title">安装流程</h2>
+      <div class="resource-toolbar">
+        <nav class="resource-tabs" aria-label="安装指南版本">
+          <a href="#cmd" aria-current="true">CMD</a>
+          <a href="#powershell">PowerShell</a>
+          <a href="#walkthrough">图文手把手</a>
+        </nav>
+        <a class="resource-source" id="guide-source" href="cmd.md" target="_blank" rel="noopener">查看 Markdown</a>
+      </div>
+      <article class="card resource-card markdown" id="guide" aria-live="polite"></article>
+      <noscript><p><a href="cmd.md">CMD</a> · <a href="powershell.md">PowerShell</a> · <a href="walkthrough.md">图文手把手</a></p></noscript>
+    </section>
+  </main>
+</body>
+</html>

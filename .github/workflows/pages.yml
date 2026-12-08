@@ -34,7 +34,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp -r index.html assets data news _site/
+          cp -r index.html assets data news resources _site/
           rm -f _site/assets/js/lab-sim.js
           cp google*.html _site/   # Google Search Console ownership file; keep it, or Google un-verifies the site
           touch _site/.nojekyll
