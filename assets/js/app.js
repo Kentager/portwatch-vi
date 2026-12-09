@@ -4,6 +4,7 @@ import { publishedBuildStats, statsSkeleton, statsError, renderStats } from './b
 import { getLiveViewers, trackView } from './backend.js';
 import { readHardwareSamples, matchesHardware, summarizeSamples } from './hardware-samples.js';
 import { initI18n, t, tr, tn, locale } from './i18n.js';
+import { fetchSourceJson } from './source-site.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -72,23 +73,18 @@ const state = {
 
 async function main() {
   // Keep the existing pinned-data request even with the pinned panel removed from the homepage.
-  void fetch(`data/pinned.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  void fetchSourceJson(`/data/pinned.json?ts=${Math.floor(Date.now() / 6e4)}`).catch(() => null);
   // PortWatch Lab's scores (data/community.json, rewritten about every 15 minutes by the Lab's scoring run) drive the main
   // bar and the race. If the file can't be read, both show "collecting data" and the rest of the page carries on.
-  const community = fetch(`data/community.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const samples = fetch('data/hardware-samples.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data) => data && readHardwareSamples(data)).catch(() => null);
-  const [res, c, sampleData] = await Promise.all([
-    fetch(`data/tracker.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' }),
+  const community = fetchSourceJson(`/data/community.json?ts=${Math.floor(Date.now() / 6e4)}`).catch(() => null);
+  const samples = fetchSourceJson('/data/hardware-samples.json', 'data/hardware-samples.json')
+    .then(readHardwareSamples).catch(() => null);
+  const [data, c, sampleData] = await Promise.all([
+    fetchSourceJson(`/data/tracker.json?ts=${Math.floor(Date.now() / 6e4)}`),
     community,
     samples,
     initI18n(),
   ]);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
   state.data = data;
   state.community = c;
   state.samples = sampleData;
@@ -522,10 +518,8 @@ function sampleTable(rows) {
 const openStats = new Map();
 let fullStats;
 function loadFullStats() {
-  fullStats ??= fetch('data/build-stats.json', { cache: 'no-cache' }).then((res) => {
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  }).catch((err) => { fullStats = undefined; throw err; });
+  fullStats ??= fetchSourceJson('/data/build-stats.json', 'data/build-stats.json')
+    .catch((err) => { fullStats = undefined; throw err; });
   return fullStats;
 }
 

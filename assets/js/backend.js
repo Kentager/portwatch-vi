@@ -5,6 +5,7 @@
 // - The live number comes from the site's own /api/live (functions/api/live.js), which asks the
 //   database at most once a minute per Cloudflare data centre.
 import { SUPABASE_URL, SUPABASE_KEY, STATS_PAUSED } from './config.js';
+import { SOURCE_SITE, sourceUrl } from './source-site.js';
 
 // Raise it to cut database writes further, or set 1 to count every tab. Above 20, change track_view too: it
 // caps the weight at 20 since 2026-11-27 (supabase/2026-11-27-view-guard.sql). 20 since 2026-11-24: at
@@ -30,9 +31,9 @@ const inSample = (sid) => parseInt(sid.slice(0, 6), 16) % SAMPLE === 0;
 // The answer is cached for a minute by the browser and by Cloudflare. Anything but JSON (no Function in a local
 // preview, the free plan's daily Function limit reached) hides the pill.
 export async function getLiveViewers() {
-  if (STATS_PAUSED) return null;
+  if (STATS_PAUSED || location.origin !== SOURCE_SITE) return null;
   try {
-    const res = await fetch(new URL('../../api/live', import.meta.url));
+    const res = await fetch(sourceUrl('/api/live'));
     if (!res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return null;
     const { n } = await res.json();
     return Number.isInteger(n) ? n : null;
@@ -42,7 +43,7 @@ export async function getLiveViewers() {
 // Counts the view, for tabs in the sample. The live count is worked out from these views (tabs seen in the
 // last few minutes), so visitors don't hold a realtime connection open: that hit the plan's connection limit.
 export async function trackView(page) {
-  if (!backendReady() || STATS_PAUSED || navigator.doNotTrack === '1') return;
+  if (location.origin !== SOURCE_SITE || !backendReady() || STATS_PAUSED || navigator.doNotTrack === '1') return;
   const { sid, isNew } = sessionId();
   if (!inSample(sid)) return;
   let ref = '';

@@ -2,12 +2,16 @@ import { MILESTONES } from './scoring.js';
 import { LADDER_SHARE, LAB_TRACKS, LAB_MIN_TESTERS } from './lab-engine.js';
 import { esc, coverHtml, articlePath, newsTime, byNewest, noticesHtml } from './news-shared.js';
 import { initI18n, t, tr, locale } from './i18n.js';
+import { sourceUrl, fetchSourceJson } from './source-site.js';
 
 const $ = (selector) => document.querySelector(selector);
 
 const safeHttp = (u) => (/^https:\/\//.test(u || '') ? u : '#');
 const safeLink = (u) => (/^#[\w-]+$/.test(u || '') ? `../${u}` : safeHttp(u));
-const localArticle = (n) => articlePath(n)?.split('/').at(-1);
+const articleUrl = (n) => {
+  const path = articlePath(n);
+  return path ? sourceUrl(path) : null;
+};
 const catLabel = (cat) => tr(`cat.${cat}`, cat);
 const SEP = '<span class="vsep" aria-hidden="true"></span>';
 
@@ -33,7 +37,7 @@ function renderNews(news) {
   // Real links to each article's own page (built at deploy) so search engines can follow them;
   // a plain click opens the article in the reader instead.
   const card = (n, small) => `
-    <a class="story ${small ? 'is-small' : ''}" href="${esc(localArticle(n) || '#news')}" data-story="${esc(n.id)}">
+    <a class="story ${small ? 'is-small' : ''}" href="${esc(articleUrl(n) || '#news')}" data-story="${esc(n.id)}">
       ${storyMedia(n)}
       <div class="story-body">
         ${whenTag(n)}
@@ -52,7 +56,7 @@ function renderNews(news) {
     const n = items.find((x) => x.id === btn.dataset.story);
     if (!n) return;
     ev.preventDefault();
-    const page = localArticle(n);
+    const page = articleUrl(n);
     $('#reader-body').innerHTML = `
       ${storyMedia(n)}
       <div class="reader-inner">
@@ -111,13 +115,11 @@ document.addEventListener('error', ({ target: img }) => {
 }, true);
 
 async function main() {
-  const [res] = await Promise.all([
-    fetch(`../data/tracker.json?ts=${Math.floor(Date.now() / 6e4)}`, { cache: 'no-cache' }),
+  const [data] = await Promise.all([
+    fetchSourceJson(`/data/tracker.json?ts=${Math.floor(Date.now() / 6e4)}`),
     initI18n(),
   ]);
   renderScoring();
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
   $('#nav-updated').textContent = new Date(data.updated).toLocaleString(locale());
   $('#scout-status').textContent = data.scout?.lastSummary || '';
   renderNews(data.news || []);
