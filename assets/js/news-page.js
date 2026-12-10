@@ -33,6 +33,7 @@ function storyMedia(n) {
 function renderNews(news) {
   // Newest first, by publish time (or day, for older posts); ties keep their order in the data.
   const items = [...news].sort(byNewest);
+  const visibleCount = 5;
 
   // Real links to each article's own page (built at deploy) so search engines can follow them;
   // a plain click opens the article in the reader instead.
@@ -46,10 +47,19 @@ function renderNews(news) {
         ${!small && n.image?.credit ? `<span class="story-credit">${esc(t('news.image'))} ${esc(n.image.credit)}</span>` : ''}
       </div>
     </a>`;
-  $('#news-list').innerHTML = items.map((n, i) => card(n, i > 0)).join('') || `<p class="empty">${esc(t('news.noStories'))}</p>`;
+  const list = $('#news-list');
+  list.innerHTML = items.slice(0, visibleCount).map((n, i) => card(n, i > 0)).join('') || `<p class="empty">${esc(t('news.noStories'))}</p>`;
+  const more = $('#news-more');
+  more.hidden = items.length <= visibleCount;
+  if (!more.hidden) {
+    more.addEventListener('click', () => {
+      list.insertAdjacentHTML('beforeend', items.slice(visibleCount).map((n) => card(n, true)).join(''));
+      more.remove();
+    }, { once: true });
+  }
 
   const dlg = $('#reader');
-  $('#news-list').addEventListener('click', (ev) => {
+  list.addEventListener('click', (ev) => {
     const btn = ev.target.closest('[data-story]');
     if (!btn) return;
     if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return; // new tab/window: let the link work
@@ -101,10 +111,22 @@ function renderScoring() {
 }
 
 function renderHeadlines(headlines) {
-  $('#headlines-list').innerHTML = headlines.map((h) => `<li>
+  const items = headlines;
+  const visibleCount = 10;
+  const itemHtml = (h) => `<li>
     <a href="${esc(safeHttp(h.link))}" target="_blank" rel="noopener noreferrer">${esc(h.title)}</a>
     <span>${esc(h.outlet)}${SEP}${esc(new Date(h.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))}</span>
-  </li>`).join('') || `<li>${esc(t('news.noStories'))}</li>`;
+  </li>`;
+  const list = $('#headlines-list');
+  list.innerHTML = items.slice(0, visibleCount).map(itemHtml).join('') || `<li>${esc(t('news.noStories'))}</li>`;
+  const more = $('#headlines-more');
+  more.hidden = items.length <= visibleCount;
+  if (!more.hidden) {
+    more.addEventListener('click', () => {
+      list.insertAdjacentHTML('beforeend', items.slice(visibleCount).map(itemHtml).join(''));
+      more.remove();
+    }, { once: true });
+  }
 }
 
 document.addEventListener('error', ({ target: img }) => {

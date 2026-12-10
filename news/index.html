@@ -9,7 +9,7 @@
   <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/rss+xml" title="PortWatch VI news" href="https://portwatch-vi.xyz/news/feed.xml">
   <link rel="stylesheet" href="../assets/css/style.css">
-  <link rel="stylesheet" href="../assets/css/home.css?v=4">
+  <link rel="stylesheet" href="../assets/css/home.css?v=5">
   <script src="../assets/js/theme.js"></script>
   <script type="module" src="../assets/js/news-page.js"></script>
 </head>
@@ -48,12 +48,16 @@
         <h2 id="news-title" data-i18n="news.title">News</h2>
       </div>
       <div class="news" id="news-list"></div>
+      <button class="news-more" id="news-more" type="button" data-i18n="news.showMore" hidden>更多</button>
     </section>
     <section class="wrap section" id="headlines" aria-labelledby="headlines-title">
       <div class="section-head">
         <h2 id="headlines-title" data-i18n="news.headlines">Headlines</h2>
       </div>
-      <div class="headlines card"><ul id="headlines-list"></ul></div>
+      <div class="headlines card">
+        <ul id="headlines-list"></ul>
+        <button class="news-more" id="headlines-more" type="button" data-i18n="news.showMore" hidden>更多</button>
+      </div>
     </section>
 
     <section class="wrap section" id="method" aria-labelledby="method-title">
