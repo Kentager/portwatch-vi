@@ -13,11 +13,19 @@ async function readJson(url) {
   return response.json();
 }
 
+function localDataUrl(path) {
+  const source = new URL(String(path), `${SOURCE_SITE}/`);
+  if (!source.pathname.startsWith('/data/')) return null;
+  // GitHub Pages cannot read the primary host's JSON unless that host allows this origin with CORS.
+  return new URL(`../../${source.pathname.slice(1)}${source.search}`, import.meta.url).href;
+}
+
 export async function fetchSourceJson(path, fallbackPath = null) {
   try {
     return await readJson(sourceUrl(path));
   } catch (error) {
-    if (!fallbackPath) throw error;
-    return readJson(fallbackPath);
+    const fallback = fallbackPath || localDataUrl(path);
+    if (!fallback) throw error;
+    return readJson(fallback);
   }
 }
