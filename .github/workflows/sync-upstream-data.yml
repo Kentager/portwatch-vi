@@ -1,0 +1,72 @@
+name: Sync upstream data
+
+on:
+  schedule:
+    - cron: '13,28,43,58 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: upstream-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: 4lwayz/portwatch-vi
+          ref: main
+          path: upstream-source
+          sparse-checkout: data
+          sparse-checkout-cone-mode: true
+          persist-credentials: false
+
+      - name: Validate and copy the upstream data files
+        run: |
+          set -euo pipefail
+          for file in community.json deals.json mods.json pinned.json tracker.json; do
+            source="upstream-source/data/$file"
+            test -s "$source"
+            node -e 'const value = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); if (value === null || typeof value !== "object") process.exit(1)' "$source"
+            cp "$source" "data/$file"
+          done
+          rm -rf upstream-source
+
+      - name: Commit changed upstream files
+        id: commit
+        run: |
+          git config user.name "portwatch-sync[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/community.json data/deals.json data/mods.json data/pinned.json data/tracker.json
+          if git diff --cached --quiet; then
+            echo "Upstream data is already current."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "sync: update upstream data $(date -u '+%F %H:%M') UTC"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git rebase --abort || true
+            sleep $((attempt * 10))
+          done
+          exit 1
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    uses: ./.github/workflows/pages.yml
+    secrets: inherit

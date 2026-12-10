@@ -2,11 +2,7 @@ name: Deal prices
 
 # Refreshes data/deals.json with prices from instant-gaming.com.
 on:
-  schedule:
-    - cron: '41 */3 * * *' # every 3 hours, at 00:41, 03:41, 06:41 … UTC
-  push:
-    branches: [main]
-    paths: [scripts/update-deals.mjs, .github/workflows/deals.yml]
+  # Upstream data sync owns data/deals.json. Keep this as a manual fallback only.
   workflow_dispatch: {}
 
 permissions:
